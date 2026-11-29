@@ -18,7 +18,7 @@ The island sits at the top of the screen by default and highlights lyrics word b
 
 ![Lyricod Island highlighting lyrics as music plays](assets/island.gif)
 
-Hovering over the island can expand it into a mini player or hide it temporarily so you can use what's behind it. You can also combine both actions: the island hides when the pointer moves onto it. To expand the mini player, move across the island horizontally, then down (or up, for a floating island at the bottom of the screen). The island can fade out after playback pauses.
+Hovering over the island can expand it into a mini player or hide it temporarily so you can use what's behind it. You can also combine both actions: the island hides when the pointer moves onto it. To expand the mini player, move across the island horizontally, then down (or up, for a floating island at the bottom of the screen). The island can fade out after playback pauses. In the mini player, resting the pointer on the progress bar shows the time at that point, for players that can be seeked.
 
 ![Expanding the lyric island into a mini player](assets/island-gesture.gif)
 
@@ -31,7 +31,7 @@ Hovering over the island can expand it into a mini player or hide it temporarily
 
 To move the island somewhere else, switch to Floating mode in Settings > Lyricod Island. The floating island has rounded corners on all sides. How you move it depends on what it does when the pointer enters. If it expands, hold the open mini player for a moment, then drag. If it's kept as is, rest the pointer on it, then drag the handle that appears. If it hides, press **Move** on the same Settings page, then drag it. As you drag it past the middle of the screen, it snaps to the centre. Near screen edges, it expands inward to keep the lyrics and mini player on screen.
 
-Lyricod Glass gives the island a transparent background. New installs on Windows 11 start with it, and you can switch between Lyricod Glass and the Classic island in Settings > Lyricod Island > Theme. The default Liquid effect adds a slight blur, edge refraction and highlights. You can also choose Clear or Frosted, and adjust transparency and tint. Liquid has extra settings for blur, refraction and a 3D effect (Off, Bright, Soft or Lifelike).
+Lyricod Glass gives the island a transparent background. New installs on Windows 11 start with it, and you can switch between Lyricod Glass and the Classic island in Settings > Lyricod Island > Theme. The default Liquid effect adds a slight blur, edge refraction and highlights. New installs use its **Lifelike** 3D effect, where light along the top and bottom brightens what shows through and a dark line runs down the sides. You can also choose Clear or Frosted, pick a glass tint (Neutral, Album colour or Light) and adjust transparency. Liquid has extra settings for blur, refraction and the 3D effect (Off, Bright, Soft or Lifelike).
 
 On supported Windows 11 versions, the live Liquid Glass island appears in screenshots and recordings, including NVIDIA Instant Replay. On older versions, the island may be hidden from capture to prevent visual feedback. You can temporarily show it using **Show in screenshots**.
 
@@ -43,7 +43,7 @@ Display lyrics above other windows: the current line, and under it the translati
 
 ### Lyrics window
 
-View the whole song in a separate window, with optional album artwork in the background. Lyrics scroll with playback. With synced lyrics, clicking a line seeks to that point in the song if the player allows it. If you scroll the lyrics yourself, the window returns to the current line a few seconds after you stop. The window has its own playback controls; in a wide window or full screen, they fade out while music plays and the pointer is still. Press F11 for full screen.
+View the whole song in a separate window, with optional album artwork in the background. Lyrics scroll with playback. With synced lyrics, clicking a line seeks to that point in the song if the player allows it. If you scroll the lyrics yourself, the window returns to the current line a few seconds after you stop. The window has its own playback controls; in a wide window or full screen, they fade out while music plays and the pointer is still. Its progress bar takes the cover's colour, and shows the time at the point the pointer rests on. Press F11 for full screen.
 
 ![Separate lyrics window with album art and synchronized lines](assets/lyrics-window.png)
 
