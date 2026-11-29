@@ -2,9 +2,9 @@
 
 ## English | [简体中文](README.zh-CN.md)
 
-Lyricod displays synced lyrics on Windows, with word-by-word highlighting, desktop lyrics, a lyric island at the top of the screen, and a separate lyrics window.
+Lyricod brings synced lyrics to Windows with a floating Liquid Glass lyric island, featuring real-time background refraction, word-by-word highlighting, and fluid animations. Lyrics can also be displayed directly on the desktop or in a dedicated lyrics window.
 
-It works with Spotify, QQ Music, NetEase Cloud Music, Apple Music, and supported browser music players. Translations, pronunciation, timing, and appearance can be customized.
+Works with Spotify, QQ Music, NetEase Cloud Music, Apple Music, and other players supported by Windows media controls. Make it your own with translations, pronunciation, album-inspired colours, and customizable appearance.
 
 [Download Lyricod](https://github.com/Indarkdust/Lyricod-App/releases)
 

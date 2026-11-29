@@ -2,9 +2,9 @@
 
 [English](README.md) | 简体中文
 
-Lyricod 是一款 Windows 歌词工具，支持逐字同步歌词、桌面歌词、歌词岛和独立歌词窗口。
+Lyricod 是一款 Windows 歌词工具，支持逐字高亮、桌面歌词和独立歌词窗口，并带来具有实时背景折射和流畅动画的液态玻璃歌词岛。
 
-支持 Spotify、QQ 音乐、网易云音乐、Apple Music，以及部分浏览器音乐播放器。可以显示翻译、音译，并调整歌词样式和同步时间。
+支持 Spotify、QQ 音乐、网易云音乐、Apple Music 等接入 Windows 媒体控件的播放器。可显示歌词翻译和音译，并自由调整显示样式与应用内配色。
 
 [下载 Lyricod](https://github.com/Indarkdust/Lyricod-App/releases)
 
