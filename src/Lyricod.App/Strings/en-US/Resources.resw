@@ -91,7 +91,7 @@
   <data name="LayoutNext" xml:space="preserve"><value>Next line</value></data>
   <data name="LayoutNone" xml:space="preserve"><value>None (single line)</value></data>
   <data name="ShowIsland" xml:space="preserve"><value>Show Lyricod Island</value></data>
-  <data name="ShowIslandDetail" xml:space="preserve"><value>Shows the current lyric at the top of your screen. When collapsed, clicks pass through it.</value></data>
+  <data name="ShowIslandDetail" xml:space="preserve"><value>Shows the current lyric and can expand into a mini player. When collapsed, clicks pass through it.</value></data>
   <data name="IslandStyle" xml:space="preserve"><value>Island mode</value></data>
   <data name="IslandStyleDetail" xml:space="preserve"><value>Choose Floating to move the island anywhere on your screen.</value></data>
   <data name="IslandStyleDefault" xml:space="preserve"><value>Default</value></data>

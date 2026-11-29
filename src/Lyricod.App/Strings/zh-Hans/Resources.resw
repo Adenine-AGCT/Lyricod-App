@@ -91,7 +91,7 @@
   <data name="LayoutNext" xml:space="preserve"><value>下一句</value></data>
   <data name="LayoutNone" xml:space="preserve"><value>不显示（单行）</value></data>
   <data name="ShowIsland" xml:space="preserve"><value>显示歌词岛</value></data>
-  <data name="ShowIslandDetail" xml:space="preserve"><value>在屏幕顶部显示当前歌词。收起时不会挡住鼠标操作。</value></data>
+  <data name="ShowIslandDetail" xml:space="preserve"><value>显示当前歌词，也可以展开成迷你播放器。收起时不会挡住鼠标操作。</value></data>
   <data name="IslandStyle" xml:space="preserve"><value>歌词岛模式</value></data>
   <data name="IslandStyleDetail" xml:space="preserve"><value>选择「悬浮」后，可以将歌词岛移到屏幕上的任意位置。</value></data>
   <data name="IslandStyleDefault" xml:space="preserve"><value>默认</value></data>
