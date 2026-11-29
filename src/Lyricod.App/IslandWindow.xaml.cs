@@ -33,6 +33,13 @@ public sealed partial class IslandWindow : Window
     // The cover sits as far from the side as from the bottom, and its corner is the island's corner
     // minus that gap, so the two corners share a centre (12 and 6).
     const double CoverInset = 6, CoverSize = 22, CoverRadius = 6, PillRadius = CoverInset + CoverRadius;
+    /// <summary>
+    /// How strong the island's text is below its title: the row under the lyric, the artist and the times;
+    /// then the lyric not yet sung and the next line. A step stronger in the accent, which is less light
+    /// than white.
+    /// </summary>
+    double Secondary => _settings.IslandAccentAll ? 0.7 : 0.6;
+    double Unsung => _settings.IslandAccentAll ? 0.5 : 0.4;
     double RowHeight => (CoverSize + 2 * CoverInset) * LayoutScale;
     double SecondHeight => 18 * LayoutScale;
     double ExpandedHeight => 84 * LayoutScale;
@@ -61,6 +68,8 @@ public sealed partial class IslandWindow : Window
     bool _liquidDue;
     /// <summary>Hidden because the music stopped (Settings › Lyricod Island › Hide when paused).</summary>
     bool _pausedAway;
+    /// <summary>The accent showing (see <see cref="Accent"/>).</summary>
+    Windows.UI.Color? _accent;
     readonly List<Rectangle> _bars = [];
     readonly List<Visual> _barVisuals = [];
     readonly AudioMeter _meter = new();
@@ -106,7 +115,7 @@ public sealed partial class IslandWindow : Window
         // One bar per band of the meter, 2 wide, 1.5 apart, 3 to 14 tall.
         for (int i = 0; i < AudioMeter.BandCount; i++)
         {
-            var bar = new Rectangle { Width = 2, Height = BarHeight, RadiusX = 1, RadiusY = 1, Fill = new SolidColorBrush(Colors.White) };
+            var bar = new Rectangle { Width = 2, Height = BarHeight, RadiusX = 1, RadiusY = 1 };
             _bars.Add(bar);
             Bars.Children.Add(bar);
             var visual = ElementCompositionPreview.GetElementVisual(bar);
@@ -240,6 +249,7 @@ public sealed partial class IslandWindow : Window
             StopLiquid();
         };
         ApplyMoveMode();
+        ApplyColour();
         ApplyLayout();
         Place();
         UpdatePaused();
@@ -263,6 +273,7 @@ public sealed partial class IslandWindow : Window
         UpdatePaused();
         if (change.HasFlag(PlaybackModel.Change.Track)) UpdateSong();
         if (change.HasFlag(PlaybackModel.Change.Artwork)) _ = ApplyArtwork();
+        else if (change.HasFlag(PlaybackModel.Change.ArtworkWait)) ApplyColour();
         // Hidden, the lyric needn't keep up: coming up renders it.
         if (UpdateVisibility() || !_shown) return;
         if (change.HasFlag(PlaybackModel.Change.Track) || change.HasFlag(PlaybackModel.Change.Lyrics) || change.HasFlag(PlaybackModel.Change.Line))
@@ -288,6 +299,10 @@ public sealed partial class IslandWindow : Window
                     break;
                 case nameof(Settings.IslandAlbumColour) or nameof(Settings.IslandColor):
                     ApplyColour();
+                    break;
+                case nameof(Settings.IslandAccentAll):
+                    ApplyColour();
+                    Render(); // the lyric's strength goes with its colour
                     break;
                 case nameof(Settings.IslandSecondLine):
                     Render();
@@ -357,22 +372,60 @@ public sealed partial class IslandWindow : Window
         Art.Source = small;
         BigArt.Source = big;
         ApplyColour();
+        ApplyTheme(); // glass tinted with the album's colour follows the cover
     }
 
     /// <summary>The row under the lyric is lit as the lyric is, without the glow: that's too much on small text.</summary>
     SungEffect SecondEffect => _settings.IslandEffect == SungEffect.Line ? SungEffect.Line : SungEffect.Sweep;
 
-    /// <summary>The album's colour, or the island's chosen colour.</summary>
-    Windows.UI.Color LyricColour =>
-        _settings.IslandAlbumColour && _model.ArtworkColor is { } c ? c : DesktopLyricsWindow.ParseColor(_settings.IslandColor);
+    /// <summary>
+    /// The island's accent: the album's colour, or the chosen one when that's off or the cover has no clear
+    /// colour. With all of the island's text in it, the one showing stays while the next cover hasn't come and
+    /// when the music goes away: the whole island would otherwise pass through the chosen colour between two
+    /// albums' and as it fades out.
+    /// </summary>
+    Windows.UI.Color Accent()
+    {
+        var chosen = DesktopLyricsWindow.ParseColor(_settings.IslandColor);
+        if (!_settings.IslandAlbumColour) return chosen;
+        bool held = _settings.IslandAccentAll && (_model.ArtworkPending || _model.Track == null);
+        return _model.ArtworkColor ?? (held ? _accent : null) ?? chosen;
+    }
 
+    /// <summary>
+    /// Colours the island from its accent: what's sung, the bars and the progress bar. The rest of its text is
+    /// white, or (Settings › Lyricod Island › Apply to the entire island) the accent too, lightened until it
+    /// reads on the island (a deep blue wouldn't). The text's brush stays opaque, its strength in opacity
+    /// around it: the sweep takes the text's shape, and would fade with a see-through one.
+    /// </summary>
     void ApplyColour()
     {
-        var colour = LyricColour;
-        _sweep.Color = _secondSweep.Color = colour;
-        var brush = new SolidColorBrush(colour);
+        var accent = Accent();
+        _accent = accent;
+        _sweep.Color = _secondSweep.Color = accent;
+        var brush = new SolidColorBrush(accent);
         foreach (var bar in _bars) bar.Fill = brush;
         _progress.BarBrush = brush;
-        ApplyTheme(); // glass tinted with the album's colour follows the cover
+        if (_settings.IslandAccentAll)
+        {
+            var text = new SolidColorBrush(TextColour(accent));
+            Lyric.Foreground = SecondText.Foreground = SongTitle.Foreground = SongArtist.Foreground = text;
+            _progress.TimeBrush = text;
+        }
+        else
+        {
+            Lyric.Foreground = SecondText.Foreground = new SolidColorBrush(Colors.White);
+            // The mini player's text as the theme has it.
+            SongTitle.ClearValue(TextBlock.ForegroundProperty);
+            SongArtist.ClearValue(TextBlock.ForegroundProperty);
+            _progress.TimeBrush = null;
+        }
+        SongArtist.Opacity = _progress.TimeOpacity = Secondary;
+    }
+
+    static Windows.UI.Color TextColour(Windows.UI.Color accent)
+    {
+        var (r, g, b) = AccentColor.Lifted((accent.R, accent.G, accent.B));
+        return Windows.UI.Color.FromArgb(255, r, g, b);
     }
 }

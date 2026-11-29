@@ -92,6 +92,7 @@ public sealed partial class SettingsWindow
         Watch(nameof(Settings.IslandAlbumColour), SyncColours);
         SyncColours();
         Card(L.Get("IslandColour"), null, colours);
+        Card(L.Get("AccentAll"), L.Get("AccentAllDetail"), Toggle(nameof(Settings.IslandAccentAll), () => _settings.IslandAccentAll, v => _settings.IslandAccentAll = v));
         Card(L.Get("AudioBars"), L.Get("AudioBarsDetail"), Toggle(nameof(Settings.IslandAudioBars), () => _settings.IslandAudioBars, v => _settings.IslandAudioBars = v));
 
         Heading(L.Get("IslandBehaviourHeading"));

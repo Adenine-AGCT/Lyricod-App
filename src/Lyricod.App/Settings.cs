@@ -79,6 +79,7 @@ public sealed class Settings : INotifyPropertyChanged, IJsonOnDeserialized
     bool _islandHideWhenPaused = true;
     bool _islandAlbumColour = true;
     string? _islandColor;
+    bool _islandAccentAll;
     SecondLine _islandSecondLine = SecondLine.None;
     IslandWeight _islandWeight = IslandWeight.Semibold;
     SungEffect _islandEffect = SungEffect.Sweep;
@@ -228,9 +229,12 @@ public sealed class Settings : INotifyPropertyChanged, IJsonOnDeserialized
     public IslandHover IslandHover { get => _islandHover; set => Set(ref _islandHover, value); }
     /// <summary>The island goes away a moment after the music stops, and comes back when it plays.</summary>
     public bool IslandHideWhenPaused { get => _islandHideWhenPaused; set => Set(ref _islandHideWhenPaused, value); }
+    /// <summary>The island's accent (what's sung, the bars and the progress bar) is the cover's colour.</summary>
     public bool IslandAlbumColour { get => _islandAlbumColour; set => Set(ref _islandAlbumColour, value); }
-    /// <summary>"#RRGGBB", used when album colour is off or unavailable.</summary>
+    /// <summary>"#RRGGBB": the accent when album colour is off, or the cover has no clear colour.</summary>
     public string IslandColor { get => _islandColor ?? "#8CD9FF"; set => Set(ref _islandColor, value); }
+    /// <summary>The rest of the island's text takes the accent too, lightened to read; off, it's white.</summary>
+    public bool IslandAccentAll { get => _islandAccentAll; set => Set(ref _islandAccentAll, value); }
     public SecondLine IslandSecondLine { get => _islandSecondLine; set => Set(ref _islandSecondLine, value); }
     public IslandWeight IslandWeight { get => _islandWeight; set => Set(ref _islandWeight, value); }
     public SungEffect IslandEffect { get => _islandEffect; set => Set(ref _islandEffect, value); }

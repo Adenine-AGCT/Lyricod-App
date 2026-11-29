@@ -57,6 +57,26 @@ public class IslandSettingsTests
     }
 
     [Fact]
+    public void TheAccentOnTheWholeIslandIsOffUntilChosenAndRoundTrips()
+    {
+        var settings = new Settings();
+        Assert.False(settings.IslandAccentAll);
+        // A file from before the choice reads as off.
+        Assert.False(Settings.Read("{\"IslandAlbumColour\":false,\"IslandColor\":\"#1B2A6B\"}")!.IslandAccentAll);
+        var changed = new List<string?>();
+        settings.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        settings.IslandAccentAll = true;
+        settings.IslandAccentAll = true;
+        Assert.Equal([nameof(Settings.IslandAccentAll)], changed);
+        var saved = Settings.Read(JsonSerializer.Serialize(settings, Json))!;
+        Assert.True(saved.IslandAccentAll);
+        // Either colour source keeps it.
+        Assert.True(saved.IslandAlbumColour);
+        saved.IslandAlbumColour = false;
+        Assert.True(Settings.Read(JsonSerializer.Serialize(saved, Json))!.IslandAccentAll);
+    }
+
+    [Fact]
     public void IslandIsOnAndDockedByDefault()
     {
         var settings = new Settings();

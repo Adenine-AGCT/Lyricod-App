@@ -14,7 +14,7 @@ It works with Spotify, QQ Music, NetEase Cloud Music, Apple Music, and supported
 
 ### Lyricod Island
 
-The island sits at the top of the screen by default and highlights lyrics word by word as the song plays. It adjusts its width to the current line and can show translations, pronunciation, or the next line under it. Lyric colours can follow the album artwork or use a colour you choose.
+The island sits at the top of the screen by default and highlights lyrics word by word as the song plays. It adjusts its width to the current line and can show translations, pronunciation, or the next line under it. Its accent colour can follow the album artwork or be one you choose, and can be applied to the entire island (off by default).
 
 ![Lyricod Island highlighting lyrics as music plays](assets/island.gif)
 

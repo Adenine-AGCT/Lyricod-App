@@ -103,7 +103,13 @@ public sealed partial class IslandWindow
             HideHandle();
             SetHovered(false);
             _trail.Clear();
-            AnimateShown(false, () => { if (!_shown && !_closed) AppWindow.Hide(); });
+            AnimateShown(false, () =>
+            {
+                if (_shown || _closed) return;
+                AppWindow.Hide();
+                // Gone: the next song starts from its own colour, not the one this left with.
+                _accent = null;
+            });
         }
         UpdateBars();
         return visible;
