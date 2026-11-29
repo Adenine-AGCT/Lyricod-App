@@ -40,6 +40,8 @@ To move the island somewhere else, switch to Floating mode in Settings > Lyricod
 
 ![Holding the island's open mini player, dragging it across the screen and letting it snap to the centre](assets/island-move.gif)
 
+![The floating island opening its mini player in the middle of the screen, near the top-left corner and near the bottom-right corner, each time expanding towards the inside of the screen](assets/island-floating.gif)
+
 Lyricod Glass gives the island a transparent background. New installs on Windows 11 start with it, and you can switch between Lyricod Glass and the Classic island in Settings > Lyricod Island > Theme. The default Liquid effect adds a slight blur, edge refraction and highlights. New installs use its **Lifelike** 3D effect, where light along the top and bottom brightens what shows through and a dark line runs down the sides. You can also choose Clear or Frosted, pick a glass tint (Neutral, Album colour or Light) and adjust transparency. Liquid has extra settings for blur, refraction and the 3D effect (Off, Bright, Soft or Lifelike).
 
 <details>
