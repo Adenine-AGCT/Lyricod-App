@@ -232,7 +232,7 @@ sealed class LiquidGlass : IDisposable
         try
         {
             Visual.Size = size;
-            // The default island's top is the screen's edge: round only the bottom corners.
+            // The docked island's top is the screen's edge: round only the bottom corners.
             _shape.Offset = new Vector2(0, squareTop ? -radius : 0);
             _shape.Size = new Vector2(size.X, size.Y + (squareTop ? radius : 0));
             _shape.CornerRadius = new Vector2(radius, radius);

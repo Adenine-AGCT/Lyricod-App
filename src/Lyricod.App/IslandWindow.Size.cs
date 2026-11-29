@@ -129,7 +129,7 @@ public sealed partial class IslandWindow
     const double PlayerRadius = 20;
 
     /// <summary>
-    /// The default island is square where it meets the top edge; a floating one has the same corner
+    /// The docked island is square where it meets the top edge; a floating one has the same corner
     /// all round. Either way the cover's corners share their centre with the island's. The mini
     /// player's corner is larger, and grows and shrinks with the player's height as it opens and
     /// closes rather than changing all at once.

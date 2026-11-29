@@ -93,8 +93,8 @@
   <data name="ShowIsland" xml:space="preserve"><value>显示歌词岛</value></data>
   <data name="ShowIslandDetail" xml:space="preserve"><value>显示当前歌词，也可以展开成迷你播放器。收起时不会挡住鼠标操作。</value></data>
   <data name="IslandStyle" xml:space="preserve"><value>歌词岛模式</value></data>
-  <data name="IslandStyleDetail" xml:space="preserve"><value>选择「悬浮」后，可以将歌词岛移到屏幕上的任意位置。</value></data>
-  <data name="IslandStyleDefault" xml:space="preserve"><value>默认</value></data>
+  <data name="IslandStyleDetail" xml:space="preserve"><value>悬浮的歌词岛可以移到屏幕上的任意位置。选择「屏幕顶部」后，歌词岛会贴在主显示器的顶部边缘。</value></data>
+  <data name="IslandStyleTop" xml:space="preserve"><value>屏幕顶部</value></data>
   <data name="IslandStyleFloating" xml:space="preserve"><value>悬浮</value></data>
   <data name="MoveIsland" xml:space="preserve"><value>移动</value></data>
   <data name="MoveIslandByPlayerDetail" xml:space="preserve"><value>要移动歌词岛，请按住展开的迷你播放器片刻，然后拖动。</value></data>

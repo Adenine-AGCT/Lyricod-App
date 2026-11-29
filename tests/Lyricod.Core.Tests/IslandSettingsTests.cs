@@ -77,15 +77,16 @@ public class IslandSettingsTests
     }
 
     [Fact]
-    public void IslandIsOnAndDockedByDefault()
+    public void IslandIsOnAndFloatingByDefault()
     {
         var settings = new Settings();
         Assert.True(settings.ShowIsland);
-        Assert.Equal(IslandStyle.Default, settings.IslandStyle);
+        Assert.Equal(IslandStyle.Floating, settings.IslandStyle);
         Assert.Null(settings.IslandX);
         Assert.Null(settings.IslandY);
-        // A file saved with the island off keeps it off.
+        // A file saved with the island off keeps it off, and one saved with it docked keeps it docked.
         Assert.False(JsonSerializer.Deserialize<Settings>("{\"ShowIsland\":false}", Json)!.ShowIsland);
+        Assert.Equal(IslandStyle.Default, Settings.Read("{\"IslandStyle\":\"Default\"}")!.IslandStyle);
     }
 
     [Fact]
@@ -379,7 +380,7 @@ public class IslandSettingsTests
     {
         Assert.Equal(number, (int)expected);
         Assert.Equal(expected, JsonSerializer.Deserialize<Settings>("{\"IslandStyle\":" + json + "}", Json)!.IslandStyle);
-        Assert.Equal(IslandStyle.Default, JsonSerializer.Deserialize<Settings>("{\"IslandStyle\":7}", Json)!.IslandStyle);
+        Assert.Equal(IslandStyle.Floating, JsonSerializer.Deserialize<Settings>("{\"IslandStyle\":7}", Json)!.IslandStyle);
     }
 
     [Theory]

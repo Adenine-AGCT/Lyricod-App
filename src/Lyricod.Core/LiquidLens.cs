@@ -18,7 +18,7 @@ public static class LiquidLens
     /// 255.
     /// </summary>
     /// <param name="radius">The corner radius, in pixels.</param>
-    /// <param name="squareTop">The top edge is the screen's edge (the default island): no bending there.</param>
+    /// <param name="squareTop">The top edge is the screen's edge (the docked island): no bending there.</param>
     public static byte[] Map(int width, int height, double radius, bool squareTop)
     {
         var pixels = new byte[width * height * 4];

@@ -15,11 +15,12 @@ using Microsoft.UI.Xaml.Shapes;
 namespace Lyricod;
 
 /// <summary>
-/// Lyricod Island: a black pill at the top centre of the screen with the cover, the line being sung
+/// Lyricod Island: a pill with the cover, the line being sung
 /// (sweeping in the album's colour) and six bars that move to the player's sound while music plays.
 /// The pill fits the current piece and its second row. While the pointer is over it, it takes
 /// clicks and (by default) grows into a mini player; otherwise it's click-through. The floating
-/// style (IslandWindow.Floating.cs) is rounded all round and sits wherever it was dragged.
+/// style (IslandWindow.Floating.cs) is rounded all round and sits wherever it was dragged; the
+/// docked one hangs from the top centre of the screen.
 /// </summary>
 public sealed partial class IslandWindow : Window
 {

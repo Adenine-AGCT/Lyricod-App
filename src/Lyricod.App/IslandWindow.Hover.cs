@@ -18,7 +18,7 @@ public sealed partial class IslandWindow
             return;
         }
         var (left, top, width, height) = PillBounds();
-        // The default island's top is the screen's edge; a floating one gets the same margin as its other sides.
+        // The docked island's top is the screen's edge; a floating one gets the same margin as its other sides.
         double above = Floating ? 2 : 0;
         bool inside = p.X >= left - 2 && p.X <= left + width + 2 && p.Y >= top - above && p.Y <= top + height + 2;
         bool gesture = _settings.IslandHover == IslandHover.ByDirection;

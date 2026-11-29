@@ -39,7 +39,7 @@ public sealed partial class IslandWindow
         return frosted;
     }
 
-    /// <summary>Clips the window to the pill (the default island's top corners stay square).</summary>
+    /// <summary>Clips the window to the pill (the docked island's top corners stay square).</summary>
     void Shape()
     {
         var (left, top, width, height) = PillBounds();

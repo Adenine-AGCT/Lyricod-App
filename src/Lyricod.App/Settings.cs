@@ -7,7 +7,8 @@ using Lyricod.Core;
 
 namespace Lyricod;
 
-/// <summary>Default hangs from the top centre of the main display; Floating is fully rounded and can be moved anywhere.</summary>
+/// <summary>Floating is fully rounded and can be moved anywhere. Default is the docked one, hanging from the top centre of the
+/// main display: it was the default once, and saved files know it by that name.</summary>
 public enum IslandStyle { Default, Floating }
 
 /// <summary>How the island looks: Classic black, or Lyricod Glass (see-through, with a shine along its edge).</summary>
@@ -64,7 +65,7 @@ public sealed class Settings : INotifyPropertyChanged, IJsonOnDeserialized
 
     // Lyricod Island
     bool _showIsland = true;
-    IslandStyle _islandStyle = IslandStyle.Default;
+    IslandStyle _islandStyle = IslandStyle.Floating;
     int? _islandX, _islandY, _islandDisplayX, _islandDisplayY;
     IslandTheme _islandTheme = IslandTheme.Classic;
     int _glassTransparency = GlassLook.Lifelike.Transparency;
@@ -133,9 +134,9 @@ public sealed class Settings : INotifyPropertyChanged, IJsonOnDeserialized
     public int? DesktopX { get => _desktopX; set => Set(ref _desktopX, value); }
     public int? DesktopY { get => _desktopY; set => Set(ref _desktopY, value); }
 
-    /// <summary>The pill at the top centre of the screen (or where it floats).</summary>
+    /// <summary>The pill, floating or docked at the top centre of the screen.</summary>
     public bool ShowIsland { get => _showIsland; set => Set(ref _showIsland, value); }
-    public IslandStyle IslandStyle { get => _islandStyle; set => Set(ref _islandStyle, Enum.IsDefined(value) ? value : IslandStyle.Default); }
+    public IslandStyle IslandStyle { get => _islandStyle; set => Set(ref _islandStyle, Enum.IsDefined(value) ? value : IslandStyle.Floating); }
     /// <summary>Where the floating island was dragged to (screen pixels, see <see cref="Core.IslandPlacement"/>),
     /// or null for the top centre.</summary>
     public int? IslandX { get => _islandX; set => Set(ref _islandX, value); }

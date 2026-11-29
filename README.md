@@ -14,7 +14,7 @@ Works with Spotify, QQ Music, NetEase Cloud Music, Apple Music, and other player
 
 ### Lyricod Island
 
-The island sits at the top of the screen by default and highlights lyrics word by word as the song plays. It adjusts its width to the current line and can show translations, pronunciation, or the next line under it. Its accent colour can follow the album artwork or be one you choose, and can be applied to the entire island (off by default).
+The island floats at the top of the screen by default and highlights lyrics word by word as the song plays. It adjusts its width to the current line and can show translations, pronunciation, or the next line under it. Its accent colour can follow the album artwork or be one you choose, and can be applied to the entire island (off by default).
 
 ![Lyricod Island highlighting lyrics as music plays](assets/island.gif)
 
@@ -36,7 +36,7 @@ Hovering over the island can expand it into a mini player or hide it temporarily
 
 </details>
 
-To move the island somewhere else, switch to Floating mode in Settings > Lyricod Island. The floating island has rounded corners on all sides. How you move it depends on what it does when the pointer enters. If it expands, hold the open mini player for a moment, then drag. If it's kept as is, rest the pointer on it, then drag the handle that appears. If it hides, press **Move** on the same Settings page, then drag it. As you drag it past the middle of the screen, it snaps to the centre. Near screen edges, it expands inward to keep the lyrics and mini player on screen.
+The floating island can be moved anywhere on the screen. How you move it depends on what it does when the pointer enters. If it expands, hold the open mini player for a moment, then drag. If it's kept as is, rest the pointer on it, then drag the handle that appears. If it hides, press **Move** under Settings > Lyricod Island > Floating options, then drag it. As you drag it past the middle of the screen, it snaps to the centre. Near screen edges, it expands inward to keep the lyrics and mini player on screen. To keep it attached to the top edge of the screen instead, set Island mode to **Top of screen** in Settings > Lyricod Island; switch back to Floating to move it again.
 
 ![Holding the island's open mini player, dragging it across the screen and letting it snap to the centre](assets/island-move.gif)
 

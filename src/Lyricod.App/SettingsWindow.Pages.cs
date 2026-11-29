@@ -97,7 +97,7 @@ public sealed partial class SettingsWindow
 
         Heading(L.Get("IslandBehaviourHeading"));
         Card(L.Get("IslandStyle"), L.Get("IslandStyleDetail"), Choice(nameof(Settings.IslandStyle), () => _settings.IslandStyle, v => _settings.IslandStyle = v,
-            (IslandStyle.Default, L.Get("IslandStyleDefault")), (IslandStyle.Floating, L.Get("IslandStyleFloating"))));
+            (IslandStyle.Default, L.Get("IslandStyleTop")), (IslandStyle.Floating, L.Get("IslandStyleFloating"))));
         // Only a floating island can be moved, so only it has these.
         var floating = Fold(L.Get("FoldFloating"), null, () =>
         {
@@ -127,7 +127,7 @@ public sealed partial class SettingsWindow
         var hoverDetail = Card(L.Get("OnHover"), L.Get("HoverByDirectionDetail"), Choice(nameof(Settings.IslandHover), () => _settings.IslandHover, v => _settings.IslandHover = v,
             (IslandHover.Expand, L.Get("HoverExpand")), (IslandHover.Hide, L.Get("HoverHide")), (IslandHover.Nothing, L.Get("HoverNothing")),
             (IslandHover.ByDirection, L.Get("HoverByDirection"))))!;
-        // The line under it explains the gesture, only while "by direction" is chosen. The default
+        // The line under it explains the gesture, only while "by direction" is chosen. The docked
         // island only pulls down; a floating one pulls the way its mini player opens.
         void SyncHoverDetail()
         {

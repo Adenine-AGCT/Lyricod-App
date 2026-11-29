@@ -93,8 +93,8 @@
   <data name="ShowIsland" xml:space="preserve"><value>Show Lyricod Island</value></data>
   <data name="ShowIslandDetail" xml:space="preserve"><value>Shows the current lyric and can expand into a mini player. When collapsed, clicks pass through it.</value></data>
   <data name="IslandStyle" xml:space="preserve"><value>Island mode</value></data>
-  <data name="IslandStyleDetail" xml:space="preserve"><value>Choose Floating to move the island anywhere on your screen.</value></data>
-  <data name="IslandStyleDefault" xml:space="preserve"><value>Default</value></data>
+  <data name="IslandStyleDetail" xml:space="preserve"><value>A floating island can be moved anywhere on your screen. Choose Top of screen to attach it to the top edge of your main display.</value></data>
+  <data name="IslandStyleTop" xml:space="preserve"><value>Top of screen</value></data>
   <data name="IslandStyleFloating" xml:space="preserve"><value>Floating</value></data>
   <data name="MoveIsland" xml:space="preserve"><value>Move</value></data>
   <data name="MoveIslandByPlayerDetail" xml:space="preserve"><value>To move the island, hold its open mini player for a moment, then drag.</value></data>
