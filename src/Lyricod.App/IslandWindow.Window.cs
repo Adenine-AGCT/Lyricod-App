@@ -40,8 +40,8 @@ public sealed partial class IslandWindow
 
     bool PausedLongEnough => _settings.IslandHideWhenPaused && _model.Track != null && !_model.IsPlaying;
 
-    /// <summary>Hovered, or being dragged: one waiting to be dragged has no hover, and mustn't go from the pointer's grip.</summary>
-    bool UnderPointer => _hovered || _drag.Active;
+    /// <summary>Hovered, being dragged, or waiting to be (it has no hover then): a pause mustn't take it away.</summary>
+    bool UnderPointer => _hovered || _drag.Active || Movable;
 
     /// <summary>Starts the wait before hiding when the music stops; brings the island back when it plays.</summary>
     void UpdatePaused()
@@ -88,6 +88,8 @@ public sealed partial class IslandWindow
             _overlay.KeepOnTop();
             if (!DisplayPower.Off) _pointerTimer.Start();
             AnimateShown(true);
+            // Hiding let go of the colour to hold: back with the same song, it's this one again.
+            ApplyColour();
             // The lyric isn't kept up while it's hidden; the line there now just appears.
             UpdateSong();
             Render();

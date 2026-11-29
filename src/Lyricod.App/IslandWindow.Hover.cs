@@ -44,21 +44,27 @@ public sealed partial class IslandWindow
         if (inside)
         {
             _lastInside = now;
-            if (!_hovered) SetHovered(true, gesture && !pulled);
-            else if (pulled && _hoverAction == IslandHover.Hide) OpenFromHidden(now);
+            if (pulled && (!_hovered || _hoverAction == IslandHover.Hide)) OpenFromHidden(now);
+            else if (!_hovered) SetHovered(true, gesture);
         }
         else
         {
-            // Pulled out past its edge: open it; the mini player grows out under the pointer.
-            if (pulled && _hovered && _hoverAction == IslandHover.Hide) OpenFromHidden(now + 0.3);
-            else if (_hovered && now - _lastInside > 0.3) SetHovered(false); // a moment's grace when brushing past
+            // Pulled out past its edge, or across it too fast to be seen inside: open it; the mini player
+            // grows out under the pointer.
+            if (pulled && (!_hovered || _hoverAction == IslandHover.Hide)) OpenFromHidden(now + 0.3);
+            else if (_hovered && now - _lastInside > 0.3) // a moment's grace when brushing past
+            {
+                SetHovered(false);
+                // The way out of the mini player mustn't read as the gesture and open it again.
+                _trail.Clear();
+            }
         }
         // The last moment and a half of movement, for the gesture.
         _trail.Add((p.X, p.Y, now));
         _trail.RemoveAll(s => now - s.T > 1.5);
     }
 
-    /// <summary>The island hid as the pointer came in, then the gesture asked for the mini player.</summary>
+    /// <summary>The gesture asked for the mini player, of an island that hid as the pointer came in or hasn't yet.</summary>
     void OpenFromHidden(double insideUntil)
     {
         SetHovered(false);

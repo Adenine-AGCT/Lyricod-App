@@ -36,7 +36,7 @@ Hovering over the island can expand it into a mini player or hide it temporarily
 
 </details>
 
-The floating island can be moved anywhere on the screen. How you move it depends on what it does when the pointer enters. If it expands, hold the open mini player for a moment, then drag. If it's kept as is, rest the pointer on it, then drag the handle that appears. If it hides, press **Move** under Settings > Lyricod Island > Floating options, then drag it. As you drag it past the middle of the screen, it snaps to the centre. Near screen edges, it expands inward to keep the lyrics and mini player on screen. To keep it attached to the top edge of the screen instead, set Island mode to **Top of screen** in Settings > Lyricod Island; switch back to Floating to move it again.
+The floating island can be moved anywhere on the screen. How you move it depends on what it does when the pointer enters. If it can expand (as it can by default, with the gesture above), hold the open mini player for a moment, then drag. If it's kept as is, rest the pointer on it, then drag the handle that appears. If it only hides, press **Move** under Settings > Lyricod Island > Floating options, then drag it. As you drag it past the middle of the screen, it snaps to the centre. Near screen edges, it expands inward to keep the lyrics and mini player on screen. To keep it attached to the top edge of the screen instead, set Island mode to **Top of screen** in Settings > Lyricod Island; switch back to Floating to move it again.
 
 ![Holding the island's open mini player, dragging it across the screen and letting it snap to the centre](assets/island-move.gif)
 

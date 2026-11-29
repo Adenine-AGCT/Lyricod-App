@@ -65,8 +65,9 @@ public sealed partial class IslandWindow
         var area = (display ?? DisplayArea.Primary).WorkArea;
         var screen = new ScreenRect(area.X, area.Y, area.Width, area.Height);
         _screenWidth = area.Width / k;
-        double x = display != null ? IslandPlacement.Across(_settings.IslandX!.Value, screen) : IslandPlacement.CentreLine(screen);
-        double y = display != null ? _settings.IslandY!.Value : area.Y + 16 * k;
+        // A spot its screen no longer reaches (a lower resolution, a taskbar moved over it) is placed at the nearest edge.
+        double x = display != null ? Math.Clamp(IslandPlacement.Across(_settings.IslandX!.Value, screen), screen.Left, screen.Right) : IslandPlacement.CentreLine(screen);
+        double y = display != null ? Math.Clamp(_settings.IslandY!.Value, screen.Top, screen.Bottom) : area.Y + 16 * k;
         var anchors = IslandPlacement.Anchors(x, y, screen, MaxPillWidth * k, MaxPillHeight * k);
         Pill.HorizontalAlignment = anchors.X switch
         {

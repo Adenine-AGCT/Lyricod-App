@@ -232,8 +232,10 @@ public sealed partial class PlaybackModel
         {
             Track = new Track { TrackId = now.TrackId, Title = now.Title, Artist = now.Artist, Album = now.Album, Duration = now.Duration };
             change |= Change.Track;
-            ApplyOffset();
+            // The last song's lyrics go first: the offset tells of a clock change, and with them still here a
+            // video taking over from a song would be remembered as the player.
             LoadLyrics(Track, ignoreCache: false);
+            ApplyOffset();
             Artwork = null; ArtworkColor = null; ArtworkSize = null; _artworkTries = 0;
             _artworkWhole = false; _artworkCutSince = 0;
             _artworkPendingSince = Now;
