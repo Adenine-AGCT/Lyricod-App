@@ -193,7 +193,7 @@ end;
 
 // The installation didn't finish and Setup has undone its own part. With that go the shortcuts and
 // the open-at-login value when it had got as far as writing them, so those are put back too, and
-// Lyricod is opened again when it was Lyricod that started this.
+// Lyricod is opened again when it was Lyricod that started this, with --background as after an update that worked.
 procedure PutPreviousVersionBack;
 var
   Dir, Exe: String;
@@ -221,7 +221,7 @@ begin
   end;
   if HadRun and not RegValueExists(HKEY_CURRENT_USER, RunKey, 'Lyricod') then
     RegWriteStringValue(HKEY_CURRENT_USER, RunKey, 'Lyricod', RunValue);
-  if RelaunchAfterUpdate then Exec(Exe, '', ExtractFileDir(Exe), SW_SHOWNORMAL, ewNoWait, Code);
+  if RelaunchAfterUpdate then Exec(Exe, '--background', ExtractFileDir(Exe), SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

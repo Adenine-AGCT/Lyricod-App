@@ -45,5 +45,16 @@ public class BackgroundStartTests
         Assert.Contains($"Parameters: \"{BackgroundStart.Flag}\"", relaunch);
     }
 
+    [Fact]
+    public void AFailedUpdatePutsLyricodBackWithTheFlag()
+    {
+        var setup = File.ReadLines(Installer()).Single(line => line.Contains("if RelaunchAfterUpdate then Exec("));
+        Assert.Contains($"'{BackgroundStart.Flag}'", setup);
+        // The launcher: every start of the app it put back. The new version's own first start goes by the update signal.
+        string launcher = File.ReadAllText(Path.Combine(Path.GetDirectoryName(Installer())!, "../launcher/main.cpp"));
+        Assert.Contains($"BackgroundFlag[] = L\" {BackgroundStart.Flag}\";", launcher);
+        Assert.DoesNotContain("StartApp(root, L\"\")", launcher);
+    }
+
     static string Installer([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "../../installer/Lyricod.iss");
 }

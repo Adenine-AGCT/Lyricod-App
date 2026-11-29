@@ -89,6 +89,8 @@ static DWORD UpdateRequest(const wchar_t* arguments)
 }
 
 static const wchar_t SignalVariable[] = L"LYRICOD_UPDATE_SIGNAL";
+// Put back after an update that failed, Lyricod is told the user didn't start it (BackgroundStart.cs), as after one that worked.
+static const wchar_t BackgroundFlag[] = L" --background";
 
 /// <summary>Starts app\Lyricod.exe; with <paramref name="processOut"/>, hands back its process handle.</summary>
 static DWORD StartApp(const std::wstring& root, const wchar_t* arguments, HANDLE* processOut = nullptr)
@@ -198,7 +200,7 @@ static int ApplyUpdate(const std::wstring& root, const std::wstring& self, DWORD
     const std::wstring launcher = root + L"Lyricod.exe", oldLauncher = root + L"Lyricod.exe.old-" + stamp;
     if (!Exists(fresh + L"\\Lyricod.exe"))
     {
-        StartApp(root, L"");
+        StartApp(root, BackgroundFlag);
         ShowUpdateError(ERROR_FILE_NOT_FOUND);
         return 1;
     }
@@ -212,7 +214,7 @@ static int ApplyUpdate(const std::wstring& root, const std::wstring& self, DWORD
     if (!started)
     {
         const DWORD error = GetLastError();
-        StartApp(root, L"");
+        StartApp(root, BackgroundFlag);
         ShowUpdateError(error);
         return 1;
     }
@@ -220,7 +222,7 @@ static int ApplyUpdate(const std::wstring& root, const std::wstring& self, DWORD
     if (DWORD error = Move(app, old))
     {
         CloseHandle(started);
-        StartApp(root, L"");
+        StartApp(root, BackgroundFlag);
         ShowUpdateError(error);
         return 1;
     }
@@ -228,7 +230,7 @@ static int ApplyUpdate(const std::wstring& root, const std::wstring& self, DWORD
     {
         CloseHandle(started);
         Move(old, app);
-        StartApp(root, L"");
+        StartApp(root, BackgroundFlag);
         ShowUpdateError(error);
         return 1;
     }
@@ -264,7 +266,7 @@ static int ApplyUpdate(const std::wstring& root, const std::wstring& self, DWORD
         if (Move(app, fresh) == ERROR_SUCCESS && Move(old, app) == ERROR_SUCCESS)
         {
             if (Exists(oldLauncher) && Move(launcher, self) == ERROR_SUCCESS) Move(oldLauncher, launcher);
-            StartApp(root, L"");
+            StartApp(root, BackgroundFlag);
             ShowUpdateError(error);
         }
         else ShowError(error);

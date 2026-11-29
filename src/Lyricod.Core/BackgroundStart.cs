@@ -1,8 +1,8 @@
 namespace Lyricod.Core;
 
 /// <summary>
-/// Tells a start by the user from one made for them. Windows' Run entry, Lyricod restarting itself and
-/// Setup reopening it after an update all pass <see cref="Flag"/>.
+/// Tells a start by the user from one made for them. Windows' Run entry, Lyricod restarting itself, Setup
+/// reopening it after an update, and Setup or the launcher putting it back after a failed one all pass <see cref="Flag"/>.
 /// </summary>
 public static class BackgroundStart
 {
