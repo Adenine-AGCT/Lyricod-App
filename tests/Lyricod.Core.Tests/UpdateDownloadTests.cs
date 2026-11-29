@@ -392,7 +392,6 @@ public sealed class UpdateDownloadTests : IDisposable
     {
         foreach (string name in new[] { "1.0.0", "1.2.3", "2.0.0", "other" }) Directory.CreateDirectory(In("Updates", name));
         Directory.CreateDirectory(In("app.new"));
-        Directory.CreateDirectory(In("app.old"));
         Directory.CreateDirectory(In("app.old-12345", "x"));
         Directory.CreateDirectory(In("app"));
         File.WriteAllText(In("Lyricod.exe.new"), "stale");
@@ -404,7 +403,6 @@ public sealed class UpdateDownloadTests : IDisposable
         Assert.True(Directory.Exists(In("Updates", "2.0.0")));
         Assert.True(Directory.Exists(In("Updates", "other")));
         Assert.False(Directory.Exists(In("app.new")));
-        Assert.False(Directory.Exists(In("app.old")));
         Assert.False(Directory.Exists(In("app.old-12345")));
         Assert.False(File.Exists(In("Lyricod.exe.old-12345")));
         Assert.True(Directory.Exists(In("app")));

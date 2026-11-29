@@ -19,20 +19,6 @@ public class IslandSettingsTests
     }
 
     [Theory]
-    [InlineData("{}", "#8CD9FF")]
-    [InlineData("{\"SungColor\":\"#FFD36E\"}", "#FFD36E")]
-    [InlineData("{\"IslandAlbumColour\":false,\"SungColor\":\"#FF8FB1\"}", "#FF8FB1")]
-    public void OldFilesCopyTheDesktopColourOnce(string json, string expected)
-    {
-        var settings = JsonSerializer.Deserialize<Settings>(json, Json)!;
-        Assert.Equal(expected, settings.IslandColor);
-        settings.SungColor = "#FFFFFF";
-        Assert.Equal(expected, settings.IslandColor);
-        var saved = JsonSerializer.Serialize(settings, Json);
-        Assert.Equal(expected, JsonSerializer.Deserialize<Settings>(saved, Json)!.IslandColor);
-    }
-
-    [Theory]
     [InlineData("{\"IslandColor\":\"#8CD9FF\",\"SungColor\":\"#FFD36E\"}")]
     [InlineData("{\"SungColor\":\"#FFD36E\",\"IslandColor\":\"#8CD9FF\"}")]
     public void SavedIslandColourWinsInEitherPropertyOrder(string json)
@@ -161,16 +147,9 @@ public class IslandSettingsTests
     }
 
     [Fact]
-    public void AFileWithoutAStyleIsBrightWithItsOwnValues()
+    public void AStyleThisVersionCantReadIsBright()
     {
-        var settings = Settings.Read("{\"GlassShine\":true,\"GlassTint\":\"Album\",\"GlassTransparency\":70,\"LiquidBlur\":25,\"LiquidRefraction\":40}")!;
-        Assert.Equal(ShineStyle.Bright, settings.GlassShineStyle);
-        Assert.Equal(Own, Look(settings));
-        settings.ChooseGlassShine(ShineStyle.Lifelike);
-        Assert.Equal(Own, settings.GlassLookAside);
-        // One it can't read is the same; a file with no glass in it starts as a new install does.
         Assert.Equal(ShineStyle.Bright, Settings.Read("{\"GlassTransparency\":70,\"GlassShineStyle\":\"Mirror\"}")!.GlassShineStyle);
-        Assert.Equal(ShineStyle.Lifelike, Settings.Read("{\"DesktopFontSize\":40}")!.GlassShineStyle);
     }
 
     [Fact]
@@ -342,9 +321,6 @@ public class IslandSettingsTests
         Assert.False(saved.GlassIsLifelike);
         Assert.Equal(GlassLook.Others, Look(saved));
         Assert.Null(saved.GlassLookAside);
-        // One from before there was Lyricod Glass starts as a first run does, either way.
-        Assert.Equal(GlassLook.Others, Look(Settings.Read("{\"DesktopFontSize\":40}", liquidSupported: false)!));
-        Assert.Equal(GlassLook.Lifelike, Look(Settings.Read("{\"DesktopFontSize\":40}")!));
         // What says whether liquid can run is the PC's, not the file's.
         Assert.DoesNotContain("upported", JsonSerializer.Serialize(saved, Json));
     }

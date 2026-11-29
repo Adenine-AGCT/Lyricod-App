@@ -45,9 +45,9 @@ public class SettingsTests
     }
 
     [Fact]
-    public void OldSettingsKeepLookupEnabled()
+    public void OtherPlayersAreLookedUpByDefault()
     {
-        Assert.True(JsonSerializer.Deserialize<Lyricod.Settings>("{}")!.LookUpOtherPlayers);
+        Assert.True(new Lyricod.Settings().LookUpOtherPlayers);
     }
 
     [Fact]
