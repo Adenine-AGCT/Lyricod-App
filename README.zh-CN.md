@@ -2,13 +2,13 @@
 
 [English](README.md) | 简体中文
 
-![Windows 桌面上悬浮在壁纸上方的 Lyricod Glass 歌词岛，以及带音译和翻译的桌面歌词](assets/banner.png)
-
 Lyricod 是一款 Windows 歌词工具，支持逐字同步歌词、桌面歌词、歌词岛和独立歌词窗口。
 
 支持 Spotify、QQ 音乐、网易云音乐、Apple Music，以及部分浏览器音乐播放器。可以显示翻译、音译，并调整歌词样式和同步时间。
 
 [下载 Lyricod](https://github.com/Indarkdust/Lyricod-App/releases)
+
+![使用「拟真」立体效果的 Lyricod Glass 歌词岛悬浮在壁纸上方，边缘透出并折射背后的画面](assets/island-glass.gif)
 
 ## 歌词怎么显示？
 
@@ -41,8 +41,6 @@ Lyricod 是一款 Windows 歌词工具，支持逐字同步歌词、桌面歌词
 ![按住展开的迷你播放器拖动歌词岛，经过屏幕中间时吸附到正中](assets/island-move.gif)
 
 「Lyricod Glass」主题让歌词岛使用透明背景。在 Windows 11 上首次安装时默认使用这一主题，也可以在「设置 > 歌词岛 > 主题」中改选「Lyricod Glass」或「经典」。默认的液态玻璃效果带有轻微模糊、边缘折射和高光。首次安装时使用其中的「拟真」立体效果：上下边缘的高光会提亮背后的画面，两侧带有一道暗线。也可以选择透明或毛玻璃效果，选择玻璃色调（「中性」「专辑颜色」或「浅色」），并调整透明度。使用液态玻璃时，还可以调整模糊程度和边缘折射，并把「立体效果」设为「关」「明亮」「柔和」或「拟真」。
-
-![使用「拟真」立体效果的 Lyricod Glass 歌词岛悬浮在壁纸上方，边缘透出并折射背后的画面](assets/island-glass.gif)
 
 <details>
 <summary>查看四种立体效果的对比</summary>
