@@ -18,15 +18,6 @@ public class IslandSettingsTests
         Assert.Equal("#8CD9FF", settings.IslandColor);
     }
 
-    [Theory]
-    [InlineData("{\"IslandColor\":\"#8CD9FF\",\"SungColor\":\"#FFD36E\"}")]
-    [InlineData("{\"SungColor\":\"#FFD36E\",\"IslandColor\":\"#8CD9FF\"}")]
-    public void SavedIslandColourWinsInEitherPropertyOrder(string json)
-    {
-        var settings = JsonSerializer.Deserialize<Settings>(json, Json)!;
-        Assert.Equal("#8CD9FF", settings.IslandColor);
-    }
-
     [Fact]
     public void IslandColourNotifiesAndRoundTripsIndependently()
     {

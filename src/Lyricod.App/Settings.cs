@@ -48,7 +48,7 @@ public enum LyricsBackground { Artwork, StillArtwork, Colour, Dark }
 public enum LyricsTextSize { Automatic, Small, Medium, Large }
 
 /// <summary>The user's settings, saved as JSON next to the lyrics cache. PropertyChanged fires on the thread that made the change.</summary>
-public sealed class Settings : INotifyPropertyChanged, IJsonOnDeserialized
+public sealed class Settings : INotifyPropertyChanged
 {
     public static readonly string DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lyricod");
     static readonly string FilePath = Path.Combine(DataDir, "settings.json");
@@ -246,12 +246,6 @@ public sealed class Settings : INotifyPropertyChanged, IJsonOnDeserialized
     /// <summary>Text width at Medium size, before a long line is split into pieces.</summary>
     public int IslandMaxTextWidth { get => _islandMaxTextWidth; set => Set(ref _islandMaxTextWidth, Math.Clamp(value, 320, 600)); }
 
-    void IJsonOnDeserialized.OnDeserialized()
-    {
-        // Old files used the desktop colour. Copy it once, after all properties were read.
-        _islandColor ??= _sungColor;
-    }
-
     public LyricsBackground LyricsBackground { get => _lyricsBackground; set => Set(ref _lyricsBackground, value); }
     public LyricsTextSize LyricsTextSize { get => _lyricsTextSize; set => Set(ref _lyricsTextSize, value); }
     /// <summary>The lyrics window shows translations / pronunciation under each line.</summary>
@@ -321,9 +315,6 @@ public sealed class Settings : INotifyPropertyChanged, IJsonOnDeserialized
     internal static Settings? Read(string json, bool liquidSupported = true)
     {
         var file = JsonNode.Parse(json) as JsonObject;
-        // Saved before there was Lyricod Glass: its glass starts as a first run's does.
-        string[] look = [nameof(GlassTint), nameof(GlassTransparency), nameof(LiquidBlur), nameof(LiquidRefraction), nameof(GlassLookAside)];
-        bool glass = file != null && Array.Exists(look, file.ContainsKey);
         while (true)
         {
             // Saved before the 3D effect had styles, or with one this version can't read: its glass is the bright one's.
@@ -331,11 +322,7 @@ public sealed class Settings : INotifyPropertyChanged, IJsonOnDeserialized
             try
             {
                 var s = file.Deserialize<Settings>(Json);
-                if (s != null)
-                {
-                    s._liquidSupported = liquidSupported;
-                    if (!glass) s.StartGlassLook();
-                }
+                if (s != null) s._liquidSupported = liquidSupported;
                 return s;
             }
             catch (JsonException e) when (e.Path?.Split('.', '[') is [_, var name, ..] && file!.Remove(name)) { }
