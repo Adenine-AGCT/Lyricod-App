@@ -2,13 +2,13 @@
 
 ## English | [简体中文](README.zh-CN.md)
 
+![A Windows desktop with the Lyricod Glass island floating over the wallpaper and desktop lyrics showing pronunciation and translation](assets/banner.png)
+
 Lyricod displays synced lyrics on Windows, with word-by-word highlighting, desktop lyrics, a lyric island at the top of the screen, and a separate lyrics window.
 
 It works with Spotify, QQ Music, NetEase Cloud Music, Apple Music, and supported browser music players. Translations, pronunciation, timing, and appearance can be customized.
 
 [Download Lyricod](https://github.com/Indarkdust/Lyricod-App/releases)
-
-![Lyricod Glass lyric island showing synchronized lyrics](assets/island-glass.gif)
 
 ## Ways to view lyrics
 
@@ -17,6 +17,13 @@ It works with Spotify, QQ Music, NetEase Cloud Music, Apple Music, and supported
 The island sits at the top of the screen by default and highlights lyrics word by word as the song plays. It adjusts its width to the current line and can show translations, pronunciation, or the next line under it. Its accent colour can follow the album artwork or be one you choose, and can be applied to the entire island (off by default).
 
 ![Lyricod Island highlighting lyrics as music plays](assets/island.gif)
+
+<details>
+<summary>The accent colour applied to the entire island</summary>
+
+![The island's mini player twice: above with white text, below with the song title, artist, times and translation in the album's colour](assets/island-accent.png)
+
+</details>
 
 Hovering over the island can expand it into a mini player or hide it temporarily so you can use what's behind it. You can also combine both actions: the island hides when the pointer moves onto it. To expand the mini player, move across the island horizontally, then down (or up, for a floating island at the bottom of the screen). The island can fade out after playback pauses. In the mini player, resting the pointer on the progress bar shows the time at that point, for players that can be seeked.
 
@@ -31,7 +38,18 @@ Hovering over the island can expand it into a mini player or hide it temporarily
 
 To move the island somewhere else, switch to Floating mode in Settings > Lyricod Island. The floating island has rounded corners on all sides. How you move it depends on what it does when the pointer enters. If it expands, hold the open mini player for a moment, then drag. If it's kept as is, rest the pointer on it, then drag the handle that appears. If it hides, press **Move** on the same Settings page, then drag it. As you drag it past the middle of the screen, it snaps to the centre. Near screen edges, it expands inward to keep the lyrics and mini player on screen.
 
+![Holding the island's open mini player, dragging it across the screen and letting it snap to the centre](assets/island-move.gif)
+
 Lyricod Glass gives the island a transparent background. New installs on Windows 11 start with it, and you can switch between Lyricod Glass and the Classic island in Settings > Lyricod Island > Theme. The default Liquid effect adds a slight blur, edge refraction and highlights. New installs use its **Lifelike** 3D effect, where light along the top and bottom brightens what shows through and a dark line runs down the sides. You can also choose Clear or Frosted, pick a glass tint (Neutral, Album colour or Light) and adjust transparency. Liquid has extra settings for blur, refraction and the 3D effect (Off, Bright, Soft or Lifelike).
+
+![Lyricod Glass island with the Lifelike effect, floating over a detailed wallpaper that shows through its edges](assets/island-glass.gif)
+
+<details>
+<summary>The four 3D effects side by side</summary>
+
+![The same glass island four times: top row Off and Bright, bottom row Soft and Lifelike](assets/glass-effects.png)
+
+</details>
 
 On supported Windows 11 versions, the live Liquid Glass island appears in screenshots and recordings, including NVIDIA Instant Replay. On older versions, the island may be hidden from capture to prevent visual feedback. You can temporarily show it using **Show in screenshots**.
 
@@ -40,6 +58,8 @@ On supported Windows 11 versions, the live Liquid Glass island appears in screen
 Display lyrics above other windows: the current line, and under it the translation, pronunciation, both, or the next line. Clicks pass through the lyrics. To move them, rest the pointer on them, then drag the handle that appears at the end of the line.
 
 ![Desktop lyrics with word-by-word highlighting, pronunciation and translation](assets/desktop-lyrics.gif)
+
+![Resting the pointer on desktop lyrics, then dragging them by the handle that appears at the end of the line](assets/desktop-lyrics-move.gif)
 
 ### Lyrics window
 
