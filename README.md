@@ -8,7 +8,7 @@ It works with Spotify, QQ Music, NetEase Cloud Music, Apple Music, and supported
 
 [Download Lyricod](https://github.com/Indarkdust/Lyricod-App/releases)
 
-![Lyricod Glass island with the Lifelike effect, floating over a detailed wallpaper that shows through its edges](assets/island-glass.gif)
+![Lyricod Glass island with the Lifelike effect, floating over a detailed wallpaper that shows through its edges](assets/island-glass.en.gif)
 
 ## Ways to view lyrics
 
@@ -40,7 +40,7 @@ To move the island somewhere else, switch to Floating mode in Settings > Lyricod
 
 ![Holding the island's open mini player, dragging it across the screen and letting it snap to the centre](assets/island-move.gif)
 
-![The floating island opening its mini player in the middle of the screen, near the top-left corner and near the bottom-right corner, each time expanding towards the inside of the screen](assets/island-floating.gif)
+![The floating island in the middle of the screen, near the top-left corner and near the bottom-right corner, each with a different song: the island hides as the pointer sweeps sideways across it, and moving down (or up near the bottom of the screen) opens the mini player towards the inside of the screen](assets/island-floating.en.gif)
 
 Lyricod Glass gives the island a transparent background. New installs on Windows 11 start with it, and you can switch between Lyricod Glass and the Classic island in Settings > Lyricod Island > Theme. The default Liquid effect adds a slight blur, edge refraction and highlights. New installs use its **Lifelike** 3D effect, where light along the top and bottom brightens what shows through and a dark line runs down the sides. You can also choose Clear or Frosted, pick a glass tint (Neutral, Album colour or Light) and adjust transparency. Liquid has extra settings for blur, refraction and the 3D effect (Off, Bright, Soft or Lifelike).
 
@@ -65,7 +65,7 @@ Display lyrics above other windows: the current line, and under it the translati
 
 View the whole song in a separate window, with optional album artwork in the background. Lyrics scroll with playback. With synced lyrics, clicking a line seeks to that point in the song if the player allows it. If you scroll the lyrics yourself, the window returns to the current line a few seconds after you stop. The window has its own playback controls; in a wide window or full screen, they fade out while music plays and the pointer is still. Its progress bar takes the cover's colour, and shows the time at the point the pointer rests on. Press F11 for full screen.
 
-![Separate lyrics window with album art and synchronized lines](assets/lyrics-window.png)
+![Separate lyrics window with album art and the current line half sung](assets/lyrics-window.en.png)
 
 In Settings > Lyrics window > Sung lyrics you can change how sung words are highlighted in this window: a colour sweep (the default), a glowing sweep, the whole line at once, or **Sweep with a lift**, where each word rises a little as it's sung.
 
