@@ -94,7 +94,6 @@ sealed class OverlayDrag
         var at = _window.Position;
         double k = _overlay.Scale;
         _carry = ((p.X - at.X) / k, (p.Y - at.Y) / k, at);
-        _overlay.Carried = true;
         Started?.Invoke();
     }
 
@@ -111,6 +110,7 @@ sealed class OverlayDrag
                 if (!Win32.GetCursorPos(out var p)) return;
                 double k = _overlay.Scale;
                 Moved?.Invoke(new PointInt32(p.X - (int)Math.Round(carry.X * k), p.Y - (int)Math.Round(carry.Y * k)));
+                // The input layer under WinUI puts the arrow back as the window moves from under the pointer.
                 Win32.SetCursor(Win32.LoadCursor(0, Win32.MoveCursor));
             }
             else if (Math.Abs(point.Position.X - press.From.X) > HoldSlop || Math.Abs(point.Position.Y - press.From.Y) > HoldSlop) End();
@@ -135,7 +135,6 @@ sealed class OverlayDrag
         bool moved = _carry is { } carry && (at.X != carry.Window.X || at.Y != carry.Window.Y);
         _press = null;
         _carry = null;
-        _overlay.Carried = false;
         _holdTimer.Stop();
         press.Element.ReleasePointerCaptures();
         Ended?.Invoke(moved);
