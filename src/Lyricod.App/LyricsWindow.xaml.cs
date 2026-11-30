@@ -83,7 +83,8 @@ public sealed partial class LyricsWindow : Window
         bar.ButtonHoverBackgroundColor = Windows.UI.Color.FromArgb(40, 255, 255, 255);
         bar.ButtonHoverForegroundColor = Colors.White;
         this.CenterOnScreen(520, 760);
-        AppWindow.Changed += (_, e) => { if (e.DidPresenterChange) UpdateFullScreenIcon(); };
+        AppWindow.Changed += (_, e) => { if (e.DidPresenterChange) { UpdateFullScreenIcon(); ApplyOnTop(); } };
+        ApplyOnTop();
 
         _drift = new ArtworkDrift(ArtHost);
         _extraRuler = new TextRuler(ExtraMeasurer);
@@ -93,6 +94,7 @@ public sealed partial class LyricsWindow : Window
         L.Tip(PronunciationButton, "PronunciationTip");
         L.Tip(FullScreenButton, "FullScreenTip");
         L.Tip(ChooseButton, "ChooseLyricsTip");
+        L.Tip(PinButton, "PinTip");
 
         _progressTimer = DispatcherQueue.CreateTimer();
         _progressTimer.Interval = TimeSpan.FromSeconds(0.5);
@@ -226,6 +228,10 @@ public sealed partial class LyricsWindow : Window
             case nameof(Settings.ShowTranslations) or nameof(Settings.ShowPronunciation) or nameof(Settings.LyricsCentered):
                 SyncButtons();
                 BuildLines();
+                break;
+            case nameof(Settings.LyricsOnTop):
+                SyncButtons();
+                ApplyOnTop();
                 break;
             case nameof(Settings.LyricsTextSize):
                 ApplyLayout(force: true);

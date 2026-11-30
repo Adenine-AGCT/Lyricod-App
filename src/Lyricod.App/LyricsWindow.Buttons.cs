@@ -9,6 +9,7 @@ public sealed partial class LyricsWindow
     void OnTranslation(object sender, RoutedEventArgs e) => _settings.ShowTranslations = !_settings.ShowTranslations;
     void OnPronunciation(object sender, RoutedEventArgs e) => _settings.ShowPronunciation = !_settings.ShowPronunciation;
     void OnChooseLyrics(object sender, RoutedEventArgs e) => _chooseLyrics();
+    void OnPin(object sender, RoutedEventArgs e) => _settings.LyricsOnTop = !_settings.LyricsOnTop;
 
     void OnFullScreen(object sender, RoutedEventArgs e) => ToggleFullScreen();
 
@@ -47,5 +48,12 @@ public sealed partial class LyricsWindow
     {
         TranslationButton.Opacity = _settings.ShowTranslations ? 1 : 0.5;
         PronunciationButton.Opacity = _settings.ShowPronunciation ? 1 : 0.5;
+        PinButton.Opacity = _settings.LyricsOnTop ? 1 : 0.5;
+    }
+
+    /// <summary>Above other windows or not, as the pin says. Leaving full screen brings the presenter this is set on back.</summary>
+    void ApplyOnTop()
+    {
+        if (AppWindow.Presenter is OverlappedPresenter presenter) presenter.IsAlwaysOnTop = _settings.LyricsOnTop;
     }
 }

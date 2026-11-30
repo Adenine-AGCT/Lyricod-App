@@ -98,6 +98,7 @@ public sealed class Settings : INotifyPropertyChanged
     bool _lyricsBlurDistant = true;
     SungEffect _lyricsEffect = SungEffect.Lift;
     bool _lyricsAutoHide = true;
+    bool _lyricsOnTop;
 
     bool _checkForUpdatesAutomatically = true;
     DateTimeOffset? _lastUpdateCheck;
@@ -256,6 +257,8 @@ public sealed class Settings : INotifyPropertyChanged
     public SungEffect LyricsEffect { get => _lyricsEffect; set => Set(ref _lyricsEffect, value); }
     /// <summary>In wide windows and full screen, controls fade while the pointer rests.</summary>
     public bool LyricsAutoHide { get => _lyricsAutoHide; set => Set(ref _lyricsAutoHide, value); }
+    /// <summary>The lyrics window stays above other windows.</summary>
+    public bool LyricsOnTop { get => _lyricsOnTop; set => Set(ref _lyricsOnTop, value); }
 
     public FrameRate FrameRate { get => _frameRate; set => Set(ref _frameRate, value); }
     /// <summary>"auto" follows whichever player is playing; otherwise a player's app id to always follow.</summary>

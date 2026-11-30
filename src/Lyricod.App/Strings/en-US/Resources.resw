@@ -168,6 +168,7 @@
   <data name="TranslationsTip" xml:space="preserve"><value>Show or hide translations</value></data>
   <data name="PronunciationTip" xml:space="preserve"><value>Show or hide pronunciation</value></data>
   <data name="FullScreenTip" xml:space="preserve"><value>Full screen (F11)</value></data>
+  <data name="PinTip" xml:space="preserve"><value>Always on top</value></data>
   <data name="Previous" xml:space="preserve"><value>Previous</value></data>
   <data name="PlayPause" xml:space="preserve"><value>Play or pause</value></data>
   <data name="CantSeek" xml:space="preserve"><value>This player doesn't support seeking through Lyricod.</value></data>

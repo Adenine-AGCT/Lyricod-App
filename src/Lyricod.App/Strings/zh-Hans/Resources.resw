@@ -168,6 +168,7 @@
   <data name="TranslationsTip" xml:space="preserve"><value>显示或隐藏翻译</value></data>
   <data name="PronunciationTip" xml:space="preserve"><value>显示或隐藏音译</value></data>
   <data name="FullScreenTip" xml:space="preserve"><value>全屏（F11）</value></data>
+  <data name="PinTip" xml:space="preserve"><value>始终置顶</value></data>
   <data name="Previous" xml:space="preserve"><value>上一首</value></data>
   <data name="PlayPause" xml:space="preserve"><value>播放/暂停</value></data>
   <data name="CantSeek" xml:space="preserve"><value>这个播放器不支持通过 Lyricod 调整播放进度。</value></data>

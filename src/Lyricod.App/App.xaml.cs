@@ -133,6 +133,9 @@ public partial class App : Application
             _chooseLyricsWindow = new ChooseLyricsWindow(_model!);
             _chooseLyricsWindow.Closed += (_, _) => _chooseLyricsWindow = null;
         }
+        // A pinned lyrics window would cover it.
+        if (_chooseLyricsWindow.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
+            presenter.IsAlwaysOnTop = _lyricsWindow != null && _settings!.LyricsOnTop;
         _chooseLyricsWindow.Activate();
     }
 

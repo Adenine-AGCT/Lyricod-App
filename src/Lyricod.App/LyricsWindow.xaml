@@ -26,7 +26,7 @@
             </Grid.ColumnDefinitions>
 
             <!-- Title bar: drag area; the buttons sit at its right, left of the caption buttons. -->
-            <Grid x:Name="TitleBar" Grid.ColumnSpan="2" Background="Transparent" Margin="0,0,330,0" />
+            <Grid x:Name="TitleBar" Grid.ColumnSpan="2" Background="Transparent" Margin="0,0,364,0" />
             <StackPanel x:Name="TopButtons" Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="4"
                         HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,4,148,0">
                 <!-- On: bright; off: dimmed. -->
@@ -38,6 +38,9 @@
                 </Button>
                 <Button x:Name="ChooseButton" Click="OnChooseLyrics" Padding="8,5" Background="Transparent" BorderThickness="0">
                     <FontIcon Glyph="&#xE721;" FontSize="14" />
+                </Button>
+                <Button x:Name="PinButton" Click="OnPin" Padding="8,5" Background="Transparent" BorderThickness="0">
+                    <FontIcon Glyph="&#xE718;" FontSize="14" />
                 </Button>
                 <Button x:Name="FullScreenButton" Click="OnFullScreen" Padding="8,5" Background="Transparent" BorderThickness="0">
                     <FontIcon x:Name="FullScreenIcon" Glyph="&#xE740;" FontSize="14" />
