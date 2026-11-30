@@ -47,6 +47,11 @@ public sealed partial class SettingsWindow : Window
     public SettingsWindow(Settings settings, PlaybackModel model, Action openLyricsWindow, Action openChooseLyrics, GlobalShortcuts shortcuts, UpdateChecker updates, SettingsPane pane = SettingsPane.General)
     {
         InitializeComponent();
+        // A press on the page itself moves no focus, and would leave a slider's value open for typing (see Level).
+        Root.PointerPressed += (_, _) =>
+        {
+            if (Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(Root.XamlRoot) is TextBox { Tag: Slider slider }) slider.Focus(FocusState.Pointer);
+        };
         // The scroller centres the page by the width it asks for, not the width it gets: a page of short texts
         // asked for less, so in a wide window it was drawn shifted right and cut off. A set width makes them equal.
         Scroller.SizeChanged += (_, e) => Page.Width = Math.Min(Page.MaxWidth, e.NewSize.Width);

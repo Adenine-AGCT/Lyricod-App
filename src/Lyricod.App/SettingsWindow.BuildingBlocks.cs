@@ -152,34 +152,68 @@ public sealed partial class SettingsWindow
     ComboBox Layout(string property, Func<SecondLine> get, Action<SecondLine> set, int rows) =>
         Choice(property, get, set, [.. Enum.GetValues<SecondLine>().Where(mode => mode.MaxRows() <= rows).Select(mode => (mode, L.Get("Layout" + mode)))]);
 
-    FrameworkElement Percent(string property, Func<int> get, Action<int> set, int min, int max)
+    FrameworkElement Percent(string name, string property, Func<int> get, Action<int> set, int min, int max) =>
+        Level(name, property, () => get(), v => set((int)v), min, max, 1, v => $"{v:0}%");
+
+    FrameworkElement TextSize() =>
+        Level(L.Get("TextSize"), nameof(Settings.DesktopFontSize), () => _settings.DesktopFontSize, v => _settings.DesktopFontSize = v,
+            18, 48, 1, v => L.Format("Points", v));
+
+    /// <summary>
+    /// A slider, and its value as text that can be typed over: plain until the pointer is on it, a box once clicked
+    /// or reached with Tab. Enter or leaving it takes what's typed, kept to the slider's range and steps; Esc, or
+    /// text that isn't a number, leaves the value as it was.
+    /// </summary>
+    FrameworkElement Level(string name, string property, Func<double> get, Action<double> set, double min, double max, double step, Func<double, string> show)
     {
-        var label = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Style = Style("Detail"), MinWidth = 44, TextAlignment = TextAlignment.Right };
-        var slider = new Slider { Minimum = min, Maximum = max, StepFrequency = 1, Width = 220, Value = get(), VerticalAlignment = VerticalAlignment.Center };
+        var slider = new Slider { Minimum = min, Maximum = max, StepFrequency = step, Width = 220, Value = get(), VerticalAlignment = VerticalAlignment.Center };
+        var box = (TextBox)((DataTemplate)Root.Resources["InlineValue"]).LoadContent();
+        box.Tag = slider; // where a press elsewhere on the page puts the focus
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(slider, name);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, name);
+        bool editing = false, clicked = false;
+        // While a value is being typed only a change from elsewhere gets here (Restore defaults): it stands.
         void Sync()
         {
-            label.Text = $"{get()}%";
-            if (Math.Abs(slider.Value - get()) > 0.5) slider.Value = get();
+            editing = false;
+            if (Math.Abs(slider.Value - get()) > step / 2) slider.Value = get();
+            box.Text = show(get());
         }
-        slider.ValueChanged += (_, e) => set((int)Math.Round(e.NewValue));
+        void End(bool take)
+        {
+            if (editing && take && NumberEntry.Parse(box.Text, min, max, step) is double typed) set(typed);
+            Sync();
+        }
+        slider.ValueChanged += (_, e) => set(NumberEntry.Fit(e.NewValue, min, max, step));
+        box.GotFocus += (_, _) =>
+        {
+            if (editing) return; // back from its own menu
+            editing = true;
+            box.Text = get().ToString("0.##", CultureInfo.CurrentCulture);
+            box.SelectAll();
+            // A click puts the caret where it landed after this: its release selects again.
+            clicked = box.FocusState == FocusState.Pointer;
+        };
+        box.AddHandler(UIElement.PointerReleasedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) =>
+        {
+            if (clicked && box.SelectionLength == 0) box.SelectAll();
+            clicked = false;
+        }), handledEventsToo: true);
+        box.LostFocus += (_, _) =>
+        {
+            // Its own menu (paste) has the focus while it's open.
+            if (box.ContextFlyout?.IsOpen != true && box.SelectionFlyout?.IsOpen != true) End(take: true);
+        };
+        box.PreviewKeyDown += (_, e) =>
+        {
+            if (!editing || e.Key is not (Windows.System.VirtualKey.Enter or Windows.System.VirtualKey.Escape)) return;
+            e.Handled = true;
+            End(take: e.Key == Windows.System.VirtualKey.Enter);
+            slider.Focus(FocusState.Programmatic);
+        };
         Watch(property, Sync);
         Sync();
-        return Row(slider, label);
-    }
-
-    FrameworkElement TextSize()
-    {
-        var label = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Style = Style("Detail"), MinWidth = 44, TextAlignment = TextAlignment.Right };
-        var slider = new Slider { Minimum = 18, Maximum = 48, StepFrequency = 1, Width = 220, Value = _settings.DesktopFontSize, VerticalAlignment = VerticalAlignment.Center };
-        void Sync()
-        {
-            label.Text = L.Format("Points", _settings.DesktopFontSize);
-            if (Math.Abs(slider.Value - _settings.DesktopFontSize) > 0.5) slider.Value = _settings.DesktopFontSize;
-        }
-        slider.ValueChanged += (_, e) => _settings.DesktopFontSize = Math.Round(e.NewValue);
-        Watch(nameof(Settings.DesktopFontSize), Sync);
-        Sync();
-        return Row(slider, label);
+        return Row(slider, box);
     }
 
     FrameworkElement Colours() => Colours(nameof(Settings.SungColor), () => _settings.SungColor, v => _settings.SungColor = v);

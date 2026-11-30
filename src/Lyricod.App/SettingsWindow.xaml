@@ -25,6 +25,30 @@
             <Style x:Key="Heading" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
                 <Setter Property="Margin" Value="1,24,0,8" />
             </Style>
+            <!-- A slider's value: plain text until it's pointed at or typed in (see Level), sitting where the text
+                 it replaced sat (the margin takes back the padding). Under 5 em wide, so no clear button. -->
+            <DataTemplate x:Key="InlineValue">
+                <TextBox Width="56" MinWidth="0" MinHeight="0" Padding="5,4.5,5,2.5" Margin="-6,0,-6,0" FontSize="12"
+                         TextAlignment="Right" InputScope="Number" MaxLength="8" IsSpellCheckEnabled="False" VerticalAlignment="Center">
+                    <TextBox.Resources>
+                        <ResourceDictionary>
+                            <ResourceDictionary.ThemeDictionaries>
+                                <ResourceDictionary x:Key="Default">
+                                    <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="{ThemeResource SubtleFillColorSecondary}" />
+                                    <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlForeground" Color="{ThemeResource TextFillColorSecondary}" />
+                                </ResourceDictionary>
+                                <!-- High contrast keeps the ordinary box: the colours above are red there. -->
+                                <ResourceDictionary x:Key="HighContrast" />
+                            </ResourceDictionary.ThemeDictionaries>
+                        </ResourceDictionary>
+                    </TextBox.Resources>
+                </TextBox>
+            </DataTemplate>
             <Style x:Key="Detail" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
