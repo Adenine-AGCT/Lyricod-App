@@ -144,6 +144,13 @@ public sealed partial class LyricsWindow : Window
             element.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromSeconds(0.4) };
         Root.KeyDown += OnKeyDown;
         Root.PreviewKeyDown += (s, e) => { try { OnPreviewKeyDown(s, e); } catch (Exception ex) { Log.Write(ex); } };
+        // The window opening puts the focus on its first button, and as Tab would when a key opened it: under a
+        // focus ring, with Space pressing it. It gets the focus a click gives instead.
+        Root.GettingFocus += (_, e) =>
+        {
+            if (e.OldFocusedElement == null && e.FocusState == FocusState.Programmatic && e.NewFocusedElement is Control first)
+                DispatcherQueue.TryEnqueue(() => { try { first.Focus(FocusState.Pointer); } catch (Exception ex) { Log.Write(ex); } });
+        };
         _seekTimer = DispatcherQueue.CreateTimer();
         _seekTimer.IsRepeating = false;
         _seekTimer.Interval = TimeSpan.FromSeconds(0.15);
