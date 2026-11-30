@@ -10,7 +10,9 @@ public static partial class NumberEntry
     /// <summary>The number, kept to the slider's range and steps, or null for text that isn't one. Full-width digits (an input method's) count.</summary>
     public static double? Parse(string text, double min, double max, double step)
     {
-        var match = Number().Match(text.Normalize(NormalizationForm.FormKC));
+        // Pasted text can hold what isn't Unicode (half of a surrogate pair), and normalising that throws.
+        try { text = text.Normalize(NormalizationForm.FormKC); } catch (ArgumentException) { return null; }
+        var match = Number().Match(text);
         if (!match.Success || !double.TryParse(match.Groups[1].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double value))
             return null;
         return Fit(value, min, max, step);

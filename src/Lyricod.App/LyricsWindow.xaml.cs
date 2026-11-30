@@ -149,7 +149,11 @@ public sealed partial class LyricsWindow : Window
         Root.GettingFocus += (_, e) =>
         {
             if (e.OldFocusedElement == null && e.FocusState == FocusState.Programmatic && e.NewFocusedElement is Control first)
-                DispatcherQueue.TryEnqueue(() => { try { first.Focus(FocusState.Pointer); } catch (Exception ex) { Log.Write(ex); } });
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    try { if (!_closed && first.FocusState == FocusState.Keyboard) first.Focus(FocusState.Pointer); }
+                    catch (Exception ex) { Log.Write(ex); }
+                });
         };
         _seekTimer = DispatcherQueue.CreateTimer();
         _seekTimer.IsRepeating = false;

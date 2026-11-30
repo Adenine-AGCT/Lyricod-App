@@ -54,9 +54,12 @@ public sealed partial class LyricsWindow
         switch (e.Key)
         {
             // Alt+Space is the window's menu, Ctrl+Space and Shift+Space an input method's: not play or pause, and not
-            // a press of the button either (after Alt+Space it never sees the key come up, and the next Space clicks it).
+            // a press of any button either (after Alt+Space it never sees the key come up, and the next Space clicks it).
+            case VirtualKey.Space when Modified():
+                e.Handled = true;
+                break;
             case VirtualKey.Space when !KeyboardFocusOnButton():
-                if (!Modified() && !e.KeyStatus.WasKeyDown) _ = _model.PlayPause();
+                if (!e.KeyStatus.WasKeyDown) _ = _model.PlayPause();
                 e.Handled = true;
                 break;
             case VirtualKey.Left or VirtualKey.Right when !Modified():
@@ -69,8 +72,9 @@ public sealed partial class LyricsWindow
     bool KeyboardFocusOnButton() =>
         FocusManager.GetFocusedElement(Content.XamlRoot) is ButtonBase { FocusState: FocusState.Keyboard };
 
-    static bool Modified() => new[] { VirtualKey.Menu, VirtualKey.Control, VirtualKey.Shift }
-        .Any(key => (InputKeyboardSource.GetKeyStateForCurrentThread(key) & CoreVirtualKeyStates.Down) != 0);
+    static bool Modified() => Down(VirtualKey.Menu) || Down(VirtualKey.Control) || Down(VirtualKey.Shift);
+
+    static bool Down(VirtualKey key) => (InputKeyboardSource.GetKeyStateForCurrentThread(key) & CoreVirtualKeyStates.Down) != 0;
 
     /// <summary>Where the arrows last asked to go, and when; whether the player has yet to be sent there.</summary>
     double? _seekTarget;

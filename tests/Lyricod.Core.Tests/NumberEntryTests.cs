@@ -25,6 +25,13 @@ public class NumberEntryTests
     public void LeavesAnythingElse(string text) => Assert.Null(NumberEntry.Parse(text, 10, 90, 1));
 
     [Fact]
+    public void LeavesTextThatIsNotUnicode()
+    {
+        Assert.Null(NumberEntry.Parse("5" + (char)0xD800, 10, 90, 1));
+        Assert.Null(NumberEntry.Parse("5" + (char)0xFFFE, 10, 90, 1));
+    }
+
+    [Fact]
     public void TakesPoints() => Assert.Equal(30, NumberEntry.Parse("30 pt", 18, 48, 1));
 
     [Fact]

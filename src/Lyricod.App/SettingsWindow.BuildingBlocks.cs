@@ -172,7 +172,8 @@ public sealed partial class SettingsWindow
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(slider, name);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, name);
         bool editing = false, clicked = false;
-        // While a value is being typed only a change from elsewhere gets here (Restore defaults): it stands.
+        // While a value is being typed only a change from elsewhere gets here (Restore defaults, pressed by a
+        // screen reader without leaving the box): it stands.
         void Sync()
         {
             editing = false;

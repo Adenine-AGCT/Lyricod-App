@@ -63,6 +63,7 @@ public partial class App : Application
         Log.Write($"Lyricod {UpdateChecker.Version}{(UpdateChecker.TestBuild is { } build ? $" (test build {build})" : "")} started on Windows {Environment.OSVersion.Version}, "
             + System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant());
         _settings = Settings.Load(LiquidGlass.IsSupported);
+        _settings.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Settings.LyricsOnTop)) KeepChooseLyricsAbove(); };
         // A first run gets Lyricod Glass where its liquid effect can run (Windows 11); elsewhere the classic island.
         if (_settings.IsNew && LiquidGlass.IsSupported) _settings.IslandTheme = IslandTheme.Glass;
         // The language chosen in Settings, read once: a change applies after a restart.
@@ -121,7 +122,8 @@ public partial class App : Application
         if (_lyricsWindow == null)
         {
             _lyricsWindow = new LyricsWindow(_model!, _settings!, OpenChooseLyrics);
-            _lyricsWindow.Closed += (_, _) => _lyricsWindow = null;
+            _lyricsWindow.Closed += (_, _) => { _lyricsWindow = null; KeepChooseLyricsAbove(); };
+            KeepChooseLyricsAbove();
         }
         _lyricsWindow.Activate();
     }
@@ -133,10 +135,15 @@ public partial class App : Application
             _chooseLyricsWindow = new ChooseLyricsWindow(_model!);
             _chooseLyricsWindow.Closed += (_, _) => _chooseLyricsWindow = null;
         }
-        // A pinned lyrics window would cover it.
-        if (_chooseLyricsWindow.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
-            presenter.IsAlwaysOnTop = _lyricsWindow != null && _settings!.LyricsOnTop;
+        KeepChooseLyricsAbove();
         _chooseLyricsWindow.Activate();
+    }
+
+    /// <summary>Choose lyrics stays above a pinned lyrics window, which would cover it, and above nothing else.</summary>
+    void KeepChooseLyricsAbove()
+    {
+        if (_chooseLyricsWindow?.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
+            presenter.IsAlwaysOnTop = _lyricsWindow != null && _settings!.LyricsOnTop;
     }
 
     void PerformShortcut(ShortcutAction action)
