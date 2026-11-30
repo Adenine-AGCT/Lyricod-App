@@ -83,7 +83,7 @@ public sealed class Settings : INotifyPropertyChanged
     bool _islandAccentAll;
     SecondLine _islandSecondLine = SecondLine.None;
     IslandWeight _islandWeight = IslandWeight.Semibold;
-    SungEffect _islandEffect = SungEffect.Sweep;
+    SungEffect _islandEffect = SungEffect.Glow;
     LineTransition _islandTransition = LineTransition.Instant;
     bool _islandAudioBars = true;
     IslandSize _islandSize = IslandSize.Medium;
@@ -96,7 +96,7 @@ public sealed class Settings : INotifyPropertyChanged
     bool _showPronunciation = true;
     bool _lyricsCentered;
     bool _lyricsBlurDistant = true;
-    SungEffect _lyricsEffect = SungEffect.Sweep;
+    SungEffect _lyricsEffect = SungEffect.Lift;
     bool _lyricsAutoHide = true;
 
     bool _checkForUpdatesAutomatically = true;

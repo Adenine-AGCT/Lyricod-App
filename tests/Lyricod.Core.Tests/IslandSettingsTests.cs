@@ -67,6 +67,18 @@ public class IslandSettingsTests
     }
 
     [Fact]
+    public void SungLyricsGlowInTheIslandAndLiftInTheWindowByDefault()
+    {
+        var settings = new Settings();
+        Assert.Equal(SungEffect.Glow, settings.IslandEffect);
+        Assert.Equal(SungEffect.Lift, settings.LyricsEffect);
+        // A file saved with the colour sweep keeps it.
+        var saved = Settings.Read("{\"IslandEffect\":\"Sweep\",\"LyricsEffect\":\"Sweep\"}")!;
+        Assert.Equal(SungEffect.Sweep, saved.IslandEffect);
+        Assert.Equal(SungEffect.Sweep, saved.LyricsEffect);
+    }
+
+    [Fact]
     public void FloatingDisplayPointRoundTripsWithItsEdge()
     {
         var settings = new Settings { IslandX = 1920, IslandY = 1040, IslandDisplayX = 1770, IslandDisplayY = 1023 };

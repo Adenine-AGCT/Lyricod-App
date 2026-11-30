@@ -67,7 +67,7 @@ View the whole song in a separate window, with optional album artwork in the bac
 
 ![Separate lyrics window with album art and the current line half sung](assets/lyrics-window.en.png)
 
-In Settings > Lyrics window > Sung lyrics you can change how sung words are highlighted in this window: a colour sweep (the default), a glowing sweep, the whole line at once, or **Sweep with a lift**, where each word rises a little as it's sung.
+In Settings > Lyrics window > Sung lyrics you can change how sung words are highlighted in this window. The default is **Sweep with a lift**, where each word rises a little as it's sung; the others are a colour sweep, a glowing sweep, and the whole line at once.
 
 ![Lyrics window with Sweep with a lift: sung words rise and glow](assets/lyrics-window-lift.gif)
 
