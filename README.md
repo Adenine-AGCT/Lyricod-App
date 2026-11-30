@@ -63,7 +63,7 @@ Display lyrics above other windows: the current line, and under it the translati
 
 ### Lyrics window
 
-View the whole song in a separate window, with optional album artwork in the background. Lyrics scroll with playback. With synced lyrics, clicking a line seeks to that point in the song if the player allows it. If you scroll the lyrics yourself, the window returns to the current line a few seconds after you stop. The window has its own playback controls; in a wide window or full screen, they fade out while music plays and the pointer is still. Its progress bar takes the cover's colour, and shows the time at the point the pointer rests on. Press F11 for full screen.
+View the whole song in a separate window, with optional album artwork in the background. Lyrics scroll with playback. With synced lyrics, clicking a line seeks to that point in the song if the player allows it. If you scroll the lyrics yourself, the window returns to the current line a few seconds after you stop. The window has its own playback controls; in a wide window or full screen, they fade out while music plays and the pointer is still. Its progress bar takes the cover's colour, and shows the time at the point the pointer rests on. Space plays or pauses, and the Left and Right arrow keys go back or forward 5 seconds. Press F11 for full screen, or click the pin to keep the window above other windows.
 
 ![Separate lyrics window with album art and the current line half sung](assets/lyrics-window.en.png)
 
