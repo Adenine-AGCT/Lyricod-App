@@ -83,6 +83,7 @@ public sealed partial class LyricsWindow
                 if (!lyrics.IsSynced) return;
                 // Picking a line ends the look around: the window goes there.
                 Browse(false);
+                ForgetSeek();
                 _model.Seek(line);
             };
             _views.Add(view);

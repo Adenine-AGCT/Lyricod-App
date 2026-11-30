@@ -50,6 +50,8 @@ public sealed partial class LyricsWindow : Window
     /// <summary>The line sung before this one, while its words come back down (the lift); it's drawn plain when they have.</summary>
     LineView? _settling;
     readonly DispatcherQueueTimer _settle;
+    /// <summary>Spaces out the seeks the arrow keys ask for (see SeekBy).</summary>
+    readonly DispatcherQueueTimer _seekTimer;
 
     /// <summary>One lyric line on screen; while it's being sung, its rows and their sweeps.</summary>
     sealed class LineView(LyricLine line, StackPanel panel)
@@ -137,15 +139,15 @@ public sealed partial class LyricsWindow : Window
         _idle.IsRepeating = false;
         _idle.Interval = TimeSpan.FromSeconds(3);
         _idle.Tick += (_, _) => { try { _pointerIdle = true; UpdateControls(); } catch (Exception e) { Log.Write(e); } };
-        Root.PointerMoved += (_, _) =>
-        {
-            _idle.Stop();
-            _idle.Start();
-            if (_pointerIdle) { _pointerIdle = false; UpdateControls(); }
-        };
+        Root.PointerMoved += (_, _) => Wake();
         foreach (var element in new UIElement[] { TopButtons, BigProgressHost, BigTransportHost })
             element.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromSeconds(0.4) };
         Root.KeyDown += OnKeyDown;
+        Root.PreviewKeyDown += (s, e) => { try { OnPreviewKeyDown(s, e); } catch (Exception ex) { Log.Write(ex); } };
+        _seekTimer = DispatcherQueue.CreateTimer();
+        _seekTimer.IsRepeating = false;
+        _seekTimer.Interval = TimeSpan.FromSeconds(0.15);
+        _seekTimer.Tick += (_, _) => { try { if (_seekWaits) SendSeek(); } catch (Exception e) { Log.Write(e); } };
         _model.Changed += OnModelChanged;
         Fonts.Changed += OnFontChanged;
         _settings.PropertyChanged += OnSettingChanged;
@@ -170,6 +172,7 @@ public sealed partial class LyricsWindow : Window
             _idle.Stop();
             _browse.Stop();
             _settle.Stop();
+            _seekTimer.Stop();
         };
 
         SyncButtons();
@@ -198,6 +201,7 @@ public sealed partial class LyricsWindow : Window
             ApplyBar();
             _ = ApplyArtwork();
         }
+        if (change.HasFlag(PlaybackModel.Change.Track)) ForgetSeek();
         if (change.HasFlag(PlaybackModel.Change.Lyrics) || change.HasFlag(PlaybackModel.Change.Track)) BuildLines();
         else if (change.HasFlag(PlaybackModel.Change.Line)) MoveToCurrent(animate: Seen);
         if (change.HasFlag(PlaybackModel.Change.Clock))
