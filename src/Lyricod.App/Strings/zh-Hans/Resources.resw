@@ -19,6 +19,7 @@
   <data name="SourceDetail" xml:space="preserve"><value>歌词、翻译和逐字时间。</value></data>
   <data name="LyricsHelperDetail" xml:space="preserve"><value>QQ音乐逐字歌词的解密代码移植自 Lyrics Helper，采用 Apache License 2.0 授权。</value></data>
   <data name="LrclibDetail" xml:space="preserve"><value>开放、由社区维护的同步歌词。</value></data>
+  <data name="AmllDetail" xml:space="preserve"><value>社区制作的逐字时间、翻译和音译，采用 CC0 协议。Lyricod 会下载它的歌曲列表，在本机查找歌曲。</value></data>
   <data name="LyricsRights" xml:space="preserve"><value>歌词版权归各自的权利人所有，仅供个人使用。</value></data>
   <data name="FontHeader" xml:space="preserve"><value>字体</value></data>
   <data name="MiSansName" xml:space="preserve"><value>MiSans（小米）</value></data>
@@ -310,6 +311,7 @@
   <data name="ChooseLyricsAll" xml:space="preserve"><value>全部</value></data>
   <data name="ChooseLyricsNetease" xml:space="preserve"><value>网易云</value></data>
   <data name="ChooseLyricsLrclib" xml:space="preserve"><value>LRCLIB</value></data>
+  <data name="ChooseLyricsAmll" xml:space="preserve"><value>AMLL</value></data>
   <data name="ChooseLyricsNoResults" xml:space="preserve"><value>没有找到结果</value></data>
   <data name="ChooseLyricsSearchHint" xml:space="preserve"><value>可以试试歌曲原名，或换一种歌手名字搜索。</value></data>
   <data name="ChooseLyricsSelect" xml:space="preserve"><value>选择搜索结果</value></data>

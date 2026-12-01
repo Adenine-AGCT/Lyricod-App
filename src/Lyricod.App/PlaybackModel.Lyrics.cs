@@ -18,8 +18,8 @@ public sealed partial class PlaybackModel
     {
         if (Track is not { } track) return [];
         LyricsSource[] preferred = PlayerName?.Contains("QQ", StringComparison.OrdinalIgnoreCase) == true
-            ? [LyricsSource.Qq, LyricsSource.Netease, LyricsSource.Lrclib]
-            : [LyricsSource.Netease, LyricsSource.Qq, LyricsSource.Lrclib];
+            ? [LyricsSource.Qq, LyricsSource.Netease, LyricsSource.Lrclib, LyricsSource.Amll]
+            : [LyricsSource.Netease, LyricsSource.Qq, LyricsSource.Lrclib, LyricsSource.Amll];
         try { return await _provider.Candidates(query, track, preferred); }
         catch (Exception e) { LastError = "candidates: " + e.Message; return []; }
     }

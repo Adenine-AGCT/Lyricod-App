@@ -455,6 +455,7 @@ public sealed partial class SettingsWindow
               Entry(L.Get("QQMusic"), L.Get("SourceDetail"), "https://y.qq.com"),
               Entry("Lyricify Lyrics Helper by WXRIW", L.Get("LyricsHelperDetail"), "https://github.com/WXRIW/Lyricify-Lyrics-Helper"),
               Entry("LRCLIB", L.Get("LrclibDetail"), "https://lrclib.net"),
+              Entry("AMLL TTML DB", L.Get("AmllDetail"), "https://github.com/amll-dev/amll-ttml-db"),
               new TextBlock { Text = L.Get("LyricsRights"), Style = Style("Detail") });
 
         Heading(L.Get("FontHeader"));

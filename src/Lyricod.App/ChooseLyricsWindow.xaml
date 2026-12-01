@@ -89,11 +89,12 @@
                         <ProgressRing x:Name="SearchProgress" Grid.Column="1" Width="20" Height="20" IsActive="False" Visibility="Collapsed" />
                     </Grid>
                     <Grid x:Name="SourceFilters" Grid.Row="1" Margin="12" ColumnSpacing="2">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                        <ToggleButton x:Name="AllFilter" Click="OnFilter" IsChecked="True" HorizontalAlignment="Stretch" Padding="4,6" />
-                        <ToggleButton x:Name="NeteaseFilter" Grid.Column="1" Click="OnFilter" HorizontalAlignment="Stretch" Padding="4,6" />
-                        <ToggleButton x:Name="QqFilter" Grid.Column="2" Click="OnFilter" HorizontalAlignment="Stretch" Padding="4,6" />
-                        <ToggleButton x:Name="LrclibFilter" Grid.Column="3" Click="OnFilter" HorizontalAlignment="Stretch" Padding="4,6" />
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <ToggleButton x:Name="AllFilter" Click="OnFilter" IsChecked="True" HorizontalAlignment="Stretch" Padding="0,6" />
+                        <ToggleButton x:Name="NeteaseFilter" Grid.Column="1" Click="OnFilter" HorizontalAlignment="Stretch" Padding="0,6" />
+                        <ToggleButton x:Name="QqFilter" Grid.Column="2" Click="OnFilter" HorizontalAlignment="Stretch" Padding="0,6" />
+                        <ToggleButton x:Name="LrclibFilter" Grid.Column="3" Click="OnFilter" HorizontalAlignment="Stretch" Padding="0,6" />
+                        <ToggleButton x:Name="AmllFilter" Grid.Column="4" Click="OnFilter" HorizontalAlignment="Stretch" Padding="0,6" />
                     </Grid>
                     <ListView x:Name="Results" Grid.Row="2" Margin="6,0,6,6" SelectionMode="Single" SelectionChanged="OnSelectionChanged" ItemTemplate="{StaticResource ResultTemplate}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListView.ItemContainerStyle>

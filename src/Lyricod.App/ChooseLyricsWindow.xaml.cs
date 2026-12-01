@@ -33,6 +33,7 @@ public sealed partial class ChooseLyricsWindow : Window
         NeteaseFilter.Content = L.Get("ChooseLyricsNetease");
         QqFilter.Content = L.Get("QQMusic");
         LrclibFilter.Content = L.Get("ChooseLyricsLrclib");
+        AmllFilter.Content = L.Get("ChooseLyricsAmll");
         AutomaticButton.Content = L.Get("ChooseLyricsAutomatic");
         CancelButton.Content = L.Get("ChooseLyricsCancel");
         UseButton.Content = L.Get("ChooseLyricsUse");
@@ -90,7 +91,7 @@ public sealed partial class ChooseLyricsWindow : Window
         SongDetail.Text = track == null ? "" : $"{track.Artist} · {FormatDuration(track.Duration)}";
         Query.Text = track == null ? "" : $"{TrackMatcher.BareTitle(track.Title)} {track.Artist}";
         // Panels can't be disabled in WinUI; the controls in the search column are, one by one.
-        foreach (var control in new Control[] { Query, AllFilter, NeteaseFilter, QqFilter, LrclibFilter, Results })
+        foreach (var control in new Control[] { Query, AllFilter, NeteaseFilter, QqFilter, LrclibFilter, AmllFilter, Results })
             control.IsEnabled = track != null;
         SetSearching(false);
         UpdatePinned();
@@ -145,8 +146,9 @@ public sealed partial class ChooseLyricsWindow : Window
     void OnFilter(object sender, RoutedEventArgs e)
     {
         _filter = ReferenceEquals(sender, NeteaseFilter) ? LyricsSource.Netease
-            : ReferenceEquals(sender, QqFilter) ? LyricsSource.Qq : ReferenceEquals(sender, LrclibFilter) ? LyricsSource.Lrclib : null;
-        foreach (var button in new ToggleButton[] { AllFilter, NeteaseFilter, QqFilter, LrclibFilter })
+            : ReferenceEquals(sender, QqFilter) ? LyricsSource.Qq : ReferenceEquals(sender, LrclibFilter) ? LyricsSource.Lrclib
+            : ReferenceEquals(sender, AmllFilter) ? LyricsSource.Amll : null;
+        foreach (var button in new ToggleButton[] { AllFilter, NeteaseFilter, QqFilter, LrclibFilter, AmllFilter })
             button.IsChecked = ReferenceEquals(sender, button);
         RebuildResults();
         SelectCurrent();
@@ -267,10 +269,11 @@ public sealed partial class ChooseLyricsWindow : Window
         public LyricsCandidate Candidate { get; } = candidate;
         public string Title => Candidate.Title;
         public string Detail => string.Join(" · ", new[] { Candidate.Artists, Candidate.Album }.Where(s => !string.IsNullOrEmpty(s)));
-        public string Duration => FormatDuration(Candidate.Duration);
+        // The AMLL index has no lengths.
+        public string Duration => Candidate.Duration > 0 ? FormatDuration(Candidate.Duration) : "";
         public string Source => L.Get(Candidate.Id.Source switch
         {
-            LyricsSource.Netease => "ChooseLyricsNetease", LyricsSource.Qq => "QQMusic", _ => "ChooseLyricsLrclib",
+            LyricsSource.Netease => "ChooseLyricsNetease", LyricsSource.Qq => "QQMusic", LyricsSource.Amll => "ChooseLyricsAmll", _ => "ChooseLyricsLrclib",
         });
         public string InUseText => L.Get("ChooseLyricsInUse");
         public string BestText => L.Get("ChooseLyricsBest");

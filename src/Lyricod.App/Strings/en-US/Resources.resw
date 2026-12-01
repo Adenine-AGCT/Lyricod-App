@@ -19,6 +19,7 @@
   <data name="SourceDetail" xml:space="preserve"><value>Lyrics, translations and word-by-word timing.</value></data>
   <data name="LyricsHelperDetail" xml:space="preserve"><value>QQ Music word-by-word lyrics are decrypted with code ported from Lyrics Helper, licensed under the Apache License 2.0.</value></data>
   <data name="LrclibDetail" xml:space="preserve"><value>Open, community-maintained synced lyrics.</value></data>
+  <data name="AmllDetail" xml:space="preserve"><value>Community-made word-by-word timing, translations and romanisation, under CC0. Lyricod downloads its list of songs and looks songs up on your PC.</value></data>
   <data name="LyricsRights" xml:space="preserve"><value>Lyrics are the property of their respective copyright holders and are shown for personal use only.</value></data>
   <data name="FontHeader" xml:space="preserve"><value>Fonts</value></data>
   <data name="MiSansName" xml:space="preserve"><value>MiSans by Xiaomi</value></data>
@@ -310,6 +311,7 @@
   <data name="ChooseLyricsAll" xml:space="preserve"><value>All</value></data>
   <data name="ChooseLyricsNetease" xml:space="preserve"><value>NetEase</value></data>
   <data name="ChooseLyricsLrclib" xml:space="preserve"><value>LRCLIB</value></data>
+  <data name="ChooseLyricsAmll" xml:space="preserve"><value>AMLL</value></data>
   <data name="ChooseLyricsNoResults" xml:space="preserve"><value>No results found</value></data>
   <data name="ChooseLyricsSearchHint" xml:space="preserve"><value>Try the original song title or another spelling of the artist's name.</value></data>
   <data name="ChooseLyricsSelect" xml:space="preserve"><value>Select a search result</value></data>

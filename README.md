@@ -91,7 +91,7 @@ For videos in browsers, Lyricod only displays lyrics when it can match the conte
 
 ## Lyrics sources
 
-Lyricod searches NetEase Cloud Music, QQ Music, and [LRCLIB](https://lrclib.net), starting with the platform you're listening on. Depending on the song and source, results may include word-by-word or line-synced lyrics, translations, and pronunciation. When one platform has a song word by word and the other only line by line, the word-by-word lyrics come with the translation from the platform you're listening on. Pronunciation can be highlighted as it's sung as well: QQ Music's romaji, and the pinyin, romaji or romanised Korean that Lyricod works out for word-by-word lyrics. Lyrics are cached on your PC for later playback.
+Lyricod searches NetEase Cloud Music, QQ Music, [LRCLIB](https://lrclib.net) and the [AMLL TTML DB](https://github.com/amll-dev/amll-ttml-db), starting with the platform you're listening on. The AMLL TTML DB, a community collection of word-by-word lyrics with translations and romanisation, is asked last: when NetEase, QQ Music and LRCLIB have no synced lyrics with a matching title, and only when the song is clearly in the database (the same title in full and the same artist). Depending on the song and source, results may include word-by-word or line-synced lyrics, translations, and pronunciation. When one platform has a song word by word and the other only line by line, the word-by-word lyrics come with the translation from the platform you're listening on. Pronunciation can be highlighted as it's sung as well: QQ Music's romaji, and the pinyin, romaji or romanised Korean that Lyricod works out for word-by-word lyrics. Lyrics are cached on your PC for later playback.
 
 If Lyricod finds the wrong song, open Choose Lyrics to compare search results and preview the lyrics before selecting one. Your choice and any timing adjustment are saved for that song, even if you clear the lyrics cache.
 
@@ -145,7 +145,7 @@ Lyrics use Microsoft YaHei by default. In Settings > General > Font you can choo
 
 ## Privacy
 
-To find lyrics, Lyricod sends the song title and artist to NetEase Cloud Music and QQ Music, and the title, artist, album and duration to LRCLIB. If lyric lookups for browsers and other apps are enabled, the title and artist or channel of content playing there may also be used in searches. You can turn this off in Settings > Lyrics. No additional information about your browsing or viewing is sent.
+To find lyrics, Lyricod sends the song title and artist to NetEase Cloud Music and QQ Music, and the title, artist, album and duration to LRCLIB. For the AMLL TTML DB, it downloads the database's list of songs from GitHub (or jsDelivr or a mirror, gbclstudio.cn) every few hours and looks songs up on your PC; only the lyrics of a song it finds there are downloaded, so those hosts can tell which song that is. If lyric lookups for browsers and other apps are enabled, the title and artist or channel of content playing there may also be used in searches. You can turn this off in Settings > Lyrics. No additional information about your browsing or viewing is sent.
 
 The island's audio bars use Windows audio APIs to read audio information from the current player. Lyricod does not record, save, or upload audio. You can disable music-reactive bars in Settings > Lyricod Island.
 
