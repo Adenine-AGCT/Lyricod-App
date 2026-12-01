@@ -1,8 +1,10 @@
+using Lyricod.Platform;
 using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Windows.Graphics;
 using Windows.System;
 using Windows.UI.Core;
 
@@ -17,9 +19,12 @@ public sealed partial class LyricsWindow
 
     void OnFullScreen(object sender, RoutedEventArgs e) => ToggleFullScreen();
 
-    void ToggleFullScreen() =>
-        AppWindow.SetPresenter(AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen
-            ? AppWindowPresenterKind.Overlapped : AppWindowPresenterKind.FullScreen);
+    void ToggleFullScreen()
+    {
+        bool full = AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
+        if (!full) _spotBeforeFull = Spot();
+        AppWindow.SetPresenter(full ? AppWindowPresenterKind.Overlapped : AppWindowPresenterKind.FullScreen);
+    }
 
     void UpdateFullScreenIcon()
     {
@@ -125,6 +130,42 @@ public sealed partial class LyricsWindow
         TranslationButton.Opacity = _settings.ShowTranslations ? 1 : 0.5;
         PronunciationButton.Opacity = _settings.ShowPronunciation ? 1 : 0.5;
         PinButton.Opacity = _settings.LyricsOnTop ? 1 : 0.5;
+    }
+
+    // ---- Where the window opens ----
+
+    /// <summary>Where the window was before it went full screen. To Windows a full screen window is just one as
+    /// big as the screen, so that's the place it keeps for it.</summary>
+    WindowSpot? _spotBeforeFull;
+
+    /// <summary>Where the window is, or would be if it weren't maximised or minimised.</summary>
+    WindowSpot? Spot() =>
+        Win32.NormalPlace(_hwnd) is var (x, y, width, height, dpi) ? new WindowSpot(x, y, width, height, dpi) : null;
+
+    void SaveSpot()
+    {
+        if ((_spotBeforeFull ?? Spot()) is { } spot) _settings.LyricsWindowSpot = spot;
+    }
+
+    /// <summary>Puts the window where it was last closed, at the size it had; false with no such place saved.</summary>
+    bool OpenAtSavedSpot()
+    {
+        if (_settings.LyricsWindowSpot is not { Width: > 0, Height: > 0, Dpi: > 0 } spot
+            || !Win32.SetNormalPlace(_hwnd, spot.X, spot.Y, spot.Width, spot.Height)) return false;
+        // Saved in pixels: on a screen with another scaling the window is as many view pixels again, not as many pixels.
+        double k = (double)Win32.Dpi(_hwnd) / spot.Dpi;
+        int width = (int)Math.Round(spot.Width * k), height = (int)Math.Round(spot.Height * k);
+        var at = AppWindow.Position;
+        if (k != 1)
+        {
+            // Windows put the saved size on a screen; this one may reach past it.
+            var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+            width = Math.Min(width, area.Width);
+            height = Math.Min(height, area.Height);
+            at = new PointInt32(Math.Clamp(at.X, area.X, area.X + area.Width - width), Math.Clamp(at.Y, area.Y, area.Y + area.Height - height));
+        }
+        AppWindow.MoveAndResize(new RectInt32(at.X, at.Y, width, height));
+        return true;
     }
 
     /// <summary>Above other windows or not, as the pin says. Leaving full screen brings the presenter this is set on back.</summary>

@@ -27,6 +27,10 @@ public sealed record GlassLook(GlassTint Tint, int Transparency, int Blur, int R
     public static readonly GlassLook Lifelike = new(GlassTint.Neutral, 90, 7, 50), Others = new(GlassTint.Neutral, 90, 10, 50);
 }
 
+/// <summary>Where a window was when it wasn't maximised or full screen: its place and size in screen pixels, and
+/// the scaling (dots per inch) those were at.</summary>
+public sealed record WindowSpot(int X, int Y, int Width, int Height, int Dpi);
+
 public enum IslandHover { Expand, Hide, Nothing, ByDirection }
 
 public enum IslandWeight { Regular, Medium, Semibold, Bold, Heavy }
@@ -99,6 +103,7 @@ public sealed class Settings : INotifyPropertyChanged
     SungEffect _lyricsEffect = SungEffect.Lift;
     bool _lyricsAutoHide = true;
     bool _lyricsOnTop;
+    WindowSpot? _lyricsWindowSpot;
 
     bool _checkForUpdatesAutomatically = true;
     DateTimeOffset? _lastUpdateCheck;
@@ -259,6 +264,8 @@ public sealed class Settings : INotifyPropertyChanged
     public bool LyricsAutoHide { get => _lyricsAutoHide; set => Set(ref _lyricsAutoHide, value); }
     /// <summary>The lyrics window stays above other windows.</summary>
     public bool LyricsOnTop { get => _lyricsOnTop; set => Set(ref _lyricsOnTop, value); }
+    /// <summary>Where the lyrics window was when it was last closed, or null before that: it opens there again.</summary>
+    public WindowSpot? LyricsWindowSpot { get => _lyricsWindowSpot; set => Set(ref _lyricsWindowSpot, value); }
 
     public FrameRate FrameRate { get => _frameRate; set => Set(ref _frameRate, value); }
     /// <summary>"auto" follows whichever player is playing; otherwise a player's app id to always follow.</summary>

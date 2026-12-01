@@ -45,6 +45,20 @@ public class SettingsTests
     }
 
     [Fact]
+    public void TheLyricsWindowsSpotRoundTripsAndABrokenOneIsLeftOut()
+    {
+        var settings = new Lyricod.Settings();
+        Assert.Null(settings.LyricsWindowSpot);
+        settings.LyricsWindowSpot = new Lyricod.WindowSpot(-1200, 80, 1040, 1380, 192);
+        var read = Lyricod.Settings.Read(JsonSerializer.Serialize(settings))!;
+        Assert.Equal(new Lyricod.WindowSpot(-1200, 80, 1040, 1380, 192), read.LyricsWindowSpot);
+
+        var broken = Lyricod.Settings.Read("""{"LyricsWindowSpot":{"X":"left","Y":0,"Width":500,"Height":700,"Dpi":96},"LyricsOnTop":true}""")!;
+        Assert.Null(broken.LyricsWindowSpot);
+        Assert.True(broken.LyricsOnTop);
+    }
+
+    [Fact]
     public void OtherPlayersAreLookedUpByDefault()
     {
         Assert.True(new Lyricod.Settings().LookUpOtherPlayers);

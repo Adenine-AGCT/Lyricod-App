@@ -6,6 +6,7 @@ namespace Lyricod.Platform;
 static partial class Win32
 {
     public const uint WM_HOTKEY = 0x0312;
+    public const uint WM_ENDSESSION = 0x0016;
     public const uint EVENT_MODIFY_STATE = 0x0002;
 
     [LibraryImport("kernel32.dll", EntryPoint = "OpenEventW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
@@ -241,4 +242,47 @@ static partial class Win32
 
     /// <summary>Window pixels per view pixel (1.0 at 100 % scaling).</summary>
     public static double Scale(nint hwnd) => Math.Max(GetDpiForWindow(hwnd), 96) / 96.0;
+
+    public static int Dpi(nint hwnd) => (int)Math.Max(GetDpiForWindow(hwnd), 96);
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct WINDOWPLACEMENT { public uint Length, Flags, ShowCmd; public POINT Min, Max; public RECT Normal; }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetWindowPlacement(nint hwnd, ref WINDOWPLACEMENT placement);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetWindowPlacement(nint hwnd, in WINDOWPLACEMENT placement);
+
+    [LibraryImport("user32.dll")]
+    private static partial nint MonitorFromRect(in RECT rect, uint flags);
+
+    [LibraryImport("shcore.dll")]
+    private static partial int GetDpiForMonitor(nint monitor, int type, out uint x, out uint y);
+
+    /// <summary>Where a window is when it's neither maximised nor minimised, as Windows keeps it (also while it is
+    /// one of those, or snapped to a side), in pixels, and the scaling of the screen that place is on: a window
+    /// maximised on another screen has that one's. Null for a window that's gone.</summary>
+    public static (int X, int Y, int Width, int Height, int Dpi)? NormalPlace(nint hwnd)
+    {
+        var p = new WINDOWPLACEMENT { Length = (uint)Marshal.SizeOf<WINDOWPLACEMENT>() };
+        if (!GetWindowPlacement(hwnd, ref p)) return null;
+        int dpi = GetDpiForMonitor(MonitorFromRect(in p.Normal, 2), 0, out uint across, out _) == 0 ? (int)across : Dpi(hwnd); // nearest; effective
+        return (p.Normal.Left, p.Normal.Top, p.Normal.Right - p.Normal.Left, p.Normal.Bottom - p.Normal.Top, dpi);
+    }
+
+    /// <summary>Puts a window that isn't showing yet where <see cref="NormalPlace"/> had one. Windows brings a
+    /// place that's no longer on any screen back onto one.</summary>
+    public static bool SetNormalPlace(nint hwnd, int x, int y, int width, int height)
+    {
+        var p = new WINDOWPLACEMENT
+        {
+            Length = (uint)Marshal.SizeOf<WINDOWPLACEMENT>(), ShowCmd = 0, // SW_HIDE
+            Min = new POINT { X = -1, Y = -1 }, Max = new POINT { X = -1, Y = -1 },
+            Normal = new RECT { Left = x, Top = y, Right = x + width, Bottom = y + height },
+        };
+        return SetWindowPlacement(hwnd, in p);
+    }
 }

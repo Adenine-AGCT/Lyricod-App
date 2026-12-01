@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
 using WinUIEx;
+using WinUIEx.Messaging;
 
 namespace Lyricod;
 
@@ -23,6 +24,8 @@ public sealed partial class LyricsWindow : Window
     readonly PlaybackModel _model;
     readonly Settings _settings;
     readonly Action _chooseLyrics;
+    readonly nint _hwnd;
+    readonly WindowMessageMonitor _messages;
     readonly TransportButtons _transport;
     readonly ProgressLine _progress;
     readonly DispatcherQueueTimer _progressTimer;
@@ -84,8 +87,22 @@ public sealed partial class LyricsWindow : Window
         bar.ButtonBackgroundColor = bar.ButtonInactiveBackgroundColor = Colors.Transparent;
         bar.ButtonHoverBackgroundColor = Windows.UI.Color.FromArgb(40, 255, 255, 255);
         bar.ButtonHoverForegroundColor = Colors.White;
-        this.CenterOnScreen(520, 760);
-        AppWindow.Changed += (_, e) => { if (e.DidPresenterChange) { UpdateFullScreenIcon(); ApplyOnTop(); } };
+        _hwnd = this.GetWindowHandle();
+        if (!OpenAtSavedSpot()) this.CenterOnScreen(520, 760);
+        // Windows shutting down ends the app without closing its windows.
+        _messages = new WindowMessageMonitor(this);
+        _messages.WindowMessageReceived += (_, e) =>
+        {
+            if (e.Message.MessageId != Win32.WM_ENDSESSION || e.Message.WParam == 0) return;
+            try { SaveSpot(); } catch (Exception ex) { Log.Write(ex); }
+        };
+        AppWindow.Changed += (_, e) =>
+        {
+            if (!e.DidPresenterChange) return;
+            if (AppWindow.Presenter.Kind != AppWindowPresenterKind.FullScreen) _spotBeforeFull = null;
+            UpdateFullScreenIcon();
+            ApplyOnTop();
+        };
         ApplyOnTop();
 
         _drift = new ArtworkDrift(ArtHost);
@@ -173,6 +190,8 @@ public sealed partial class LyricsWindow : Window
         Closed += (_, _) =>
         {
             _closed = true;
+            SaveSpot();
+            _messages.Dispose();
             _model.Changed -= OnModelChanged;
             Fonts.Changed -= OnFontChanged;
             DisplayPower.Changed -= OnSeenChanged;
