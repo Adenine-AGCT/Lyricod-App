@@ -208,6 +208,21 @@ public sealed partial class IslandWindow
                 new Vector2((float)Pill.ActualWidth, (float)Pill.ActualHeight), (float)Pill.CornerRadius.BottomLeft, !Floating,
                 blur: _settings.LiquidBlur / 100f * 16, refraction: _settings.LiquidRefraction / 100f, GlassTintColour(), shine: GlassLit, _settings.GlassShineStyle,
                 album: _settings.GlassAlbumLight ? _albumLight : null, lamp: _settings.GlassAlbumLight && _albumLight != null ? Lamp() : default);
+            UpdateLiquidLife();
+        }
+        catch (Exception e) { _liquid?.Fail(e); }
+    }
+
+    readonly Windows.UI.ViewManagement.UISettings _uiSettings = new();
+
+    /// <summary>Album light moves only while it's seen, music plays and Windows' animation effects are on (see <see cref="LiquidGlass.Live"/>).</summary>
+    void UpdateLiquidLife()
+    {
+        if (_liquid == null) return;
+        try
+        {
+            _liquid.Live = _settings.GlassAlbumLight && _albumLight != null && _shown && _model.IsPlaying && !DisplayPower.Off
+                && _uiSettings.AnimationsEnabled;
         }
         catch (Exception e) { _liquid?.Fail(e); }
     }

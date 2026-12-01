@@ -22,6 +22,7 @@ public sealed partial class IslandWindow
             if (target != null) _meter.Start(target); else _meter.Stop();
         }
 
+        UpdateLiquidLife();
         int rate = (int)_settings.FrameRate;
         if (running == _barsRunning && rate == _barRate) return;
         _barsRunning = running;

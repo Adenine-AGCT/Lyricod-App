@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Lyricod.Core;
@@ -73,6 +74,24 @@ sealed class LiquidGlass : IDisposable
     // Album light's tuning: how far the light goes from white toward the cover's colour; the glow's strength at the cover
     // and half way out; its reach across (a share of the pill's width, at least so many view pixels) and down (a share of its height).
     const float LightMix = 0.8f, GlowCentre = 0.40f, GlowMiddle = 0.11f, GlowAcross = 0.46f, GlowLeast = 140, GlowDown = 1.25f;
+
+    // While music plays (see Live) the glow breathes: its strength and size swell and fade by these shares, once in so many seconds.
+    const float BreatheSeconds = 6.2f, BreatheStrength = 0.2f, BreatheSize = 0.06f;
+    // And it wanders: out from the cover toward the far end (a share of the way) and back, and up and down (a share of the
+    // height), at two periods that don't line up, so the path doesn't repeat.
+    const float DriftAcrossSeconds = 23f, DriftAcross = 0.6f, DriftDownSeconds = 14.3f, DriftDown = 0.3f;
+    // How long it takes to come alive from the cover, or to settle back there on pause; and how often it's redrawn
+    // meanwhile. The glow is wide and slow: at ten a second it moves under 3 px a step, and at thirty the glass cost
+    // twice the GPU time.
+    const float LiveEaseSeconds = 2.5f;
+    const int LiveFramesPerSecond = 10;
+
+    DispatcherQueueTimer? _liveTimer;
+    bool _live;
+    /// <summary>How alive the light is, 0 (at rest on the cover) to 1, and the seconds it's been moving.</summary>
+    float _life;
+    double _clock;
+    long _lastTick, _drawnAt;
 
     GraphicsCaptureItem? _item;
     Direct3D11CaptureFramePool? _pool;
@@ -151,8 +170,66 @@ sealed class LiquidGlass : IDisposable
             if (_session != null && !_disposed) RateLimited = LimitRate(_session, value);
             _still = 0;
             _resting = false;
+            if (_liveTimer != null) _liveTimer.Interval = LiveInterval;
         }
     } = 30;
+
+    /// <summary>
+    /// Album light breathes and wanders (the island shows, music plays, Windows' animations are on); otherwise it
+    /// settles back on the cover and nothing ticks. The redraws come from a timer that exists only meanwhile, since
+    /// capture frames come only when the screen behind changes.
+    /// </summary>
+    public bool Live
+    {
+        get => _live;
+        set
+        {
+            if (_live == value || _disposed) return;
+            _live = value;
+            if (value && _life == 0) _clock = 0; // from the cover, still
+            if (_liveTimer != null || Failed) return;
+            var timer = _ui.CreateTimer();
+            timer.Interval = LiveInterval;
+            timer.IsRepeating = true;
+            timer.Tick += (_, _) =>
+            {
+                try { if (ReferenceEquals(_liveTimer, timer)) Breathe(); }
+                catch (Exception e) { Fail(e); }
+            };
+            _liveTimer = timer;
+            _lastTick = Stopwatch.GetTimestamp();
+            timer.Start();
+        }
+    }
+
+    TimeSpan LiveInterval => TimeSpan.FromSeconds(1.0 / Math.Clamp(FramesPerSecond, 1, LiveFramesPerSecond));
+
+    void Breathe()
+    {
+        if (_disposed || Failed) { StopLiving(); return; }
+        long now = Stopwatch.GetTimestamp();
+        // A stalled dispatcher doesn't make it jump; a tick that is merely late (the interval is 0.1 s) counts in full.
+        float step = (float)Math.Min(Stopwatch.GetElapsedTime(_lastTick, now).TotalSeconds, 0.25);
+        _lastTick = now;
+        _clock += step;
+        _life = Math.Clamp(_life + (_live ? step : -step) / LiveEaseSeconds, 0, 1);
+        if (_look?.Light == null)
+        {
+            _life = 0;
+            _live = false; // a colour coming back sets it again
+        }
+        bool rested = !_live && _life == 0;
+        // A capture frame drawn just now already shows it.
+        if (_screen != null && _look != null && (rested || Stopwatch.GetElapsedTime(_drawnAt, now) >= LiveInterval / 2)) Draw(_screen, _look);
+        if (rested) StopLiving();
+    }
+
+    void StopLiving()
+    {
+        var timer = _liveTimer;
+        _liveTimer = null;
+        try { timer?.Stop(); } catch (Exception) { }
+    }
 
     public SpriteVisual Visual => _visual;
 
@@ -581,6 +658,7 @@ sealed class LiquidGlass : IDisposable
     void Draw(CanvasBitmap screen, Look look)
     {
         _draws++;
+        _drawnAt = Stopwatch.GetTimestamp();
         int width = look.Source.Width, height = look.Source.Height;
         if (width <= 0 || height <= 0) return;
         if (_surface.Size.Width != width || _surface.Size.Height != height)
@@ -678,20 +756,35 @@ sealed class LiquidGlass : IDisposable
         if (_glow == null || !_glowFor.Equals(colour))
         {
             DisposeOwned(ref _glow);
+            // Made at its strongest breath; at rest its opacity brings it to the glow's own strength.
             _glow = new CanvasRadialGradientBrush(_device, new CanvasGradientStop[]
             {
-                new() { Position = 0, Color = Faded(colour, GlowCentre) },
-                new() { Position = 0.5f, Color = Faded(colour, GlowMiddle) },
+                new() { Position = 0, Color = Faded(colour, GlowCentre * (1 + BreatheStrength)) },
+                new() { Position = 0.5f, Color = Faded(colour, GlowMiddle * (1 + BreatheStrength)) },
                 new() { Position = 1, Color = Faded(colour, 0) },
             });
             _glowFor = colour;
         }
-        _glow.Center = look.Lamp;
-        _glow.RadiusX = Math.Max(GlowAcross * width, GlowLeast * look.Scale);
-        _glow.RadiusY = GlowDown * height;
+        float life = _life * _life * (3 - 2 * _life);
+        float breath = life * MathF.Sin(MathF.Tau * (float)(_clock / BreatheSeconds));
+        _glow.Opacity = (1 + BreatheStrength * breath) / (1 + BreatheStrength);
+        _glow.Center = Wander(look.Lamp, width, height, life);
+        _glow.RadiusX = Math.Max(GlowAcross * width, GlowLeast * look.Scale) * (1 + BreatheSize * breath);
+        _glow.RadiusY = GlowDown * height * (1 + BreatheSize * breath);
         session.Blend = CanvasBlend.Add;
         session.FillRectangle(0, 0, width, height, _glow);
         session.Blend = CanvasBlend.SourceOver;
+    }
+
+    /// <summary>Where the glow is: from the cover out toward the far end and back, rising and falling as it goes.</summary>
+    Vector2 Wander(Vector2 lamp, int width, int height, float life)
+    {
+        if (life <= 0) return lamp;
+        float far = lamp.X < width / 2f ? width - lamp.X : -lamp.X;
+        float across = (1 - MathF.Cos(MathF.Tau * (float)(_clock / DriftAcrossSeconds))) / 2;
+        float down = MathF.Sin(MathF.Tau * (float)(_clock / DriftDownSeconds));
+        var at = lamp + life * new Vector2(DriftAcross * far * across, DriftDown * height * down);
+        return new Vector2(at.X, Math.Clamp(at.Y, 0, height));
     }
 
     static Windows.UI.Color Faded(Windows.UI.Color c, float alpha) => Windows.UI.Color.FromArgb((byte)Math.Round(255 * alpha), c.R, c.G, c.B);
@@ -735,6 +828,7 @@ sealed class LiquidGlass : IDisposable
             Log.Write(e != null ? "liquid glass: " + e : "liquid glass: the screen's capture ended");
         if (e != null && _sinceEnded) _erredSinceEnded = true;
         if (Ended) _sinceEnded = true;
+        StopLiving();
         Stop();
         _changed();
     }
@@ -788,6 +882,7 @@ sealed class LiquidGlass : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        StopLiving();
         Stop();
         DisposeDrawingResources();
     }
