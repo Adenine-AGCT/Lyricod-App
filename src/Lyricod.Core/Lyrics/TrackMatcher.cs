@@ -42,16 +42,20 @@ public static partial class TrackMatcher
     /// <summary>"几分之几 (You Complete Me)" → ["You Complete Me"].</summary>
     public static IEnumerable<string> Bracketed(string s) => BracketContent().Matches(s).Select(m => m.Groups[1].Value);
 
-    // Another language's version: "English ver.", "(Japanese Version)", "English edition", "英文版", "粤语版".
-    [GeneratedRegex(@"(english|japanese|chinese|mandarin|cantonese|korean|thai)\s*(ver(sion)?|edition)\b|[\(（\[【]\s*(english|japanese|chinese|mandarin|cantonese|korean|thai)\s*[\)）\]】]|(英文|日文|中文|韩文|英语|日语|日本语|韩语|粤语|国语|普通话|华语|闽南语|台语|泰语|英|日|韩|粤)\s*(版|ver)")]
+    // Another language's version: "English ver.", "(Japanese Version)", "English edition", "英文版", "粤语版", QQ Music's
+    // "(日语)", "JP Ver.", "Versión en Inglés", "Versão em Português".
+    const string Chinese = "英文|日文|中文|韩文|英语|日语|日本语|韩语|粤语|国语|普通话|华语|闽南语|台语|泰语|西班牙语|西语|法语|德语|意大利语|葡萄牙语|葡语";
+    const string Romance = @"ingl[eéê]sa?|espa[nñ]ola?|espanhola?|castellan[oa]|portugu[eéê]sa?|franc[eéê]sa?|italian[oa]|alem[aá]na?|alem[aã]o?|japon[eéê]sa?|corean[oa]";
+    [GeneratedRegex(@"(english|japanese|chinese|mandarin|cantonese|korean|thai|spanish|french|german|italian|portuguese)\s*(ver(sion)?|edition)\b|[\(（\[【]\s*(english|japanese|chinese|mandarin|cantonese|korean|thai|spanish|french|german|italian|portuguese)\s*[\)）\]】]|(" + Chinese + @"|英|日|韩|粤)\s*(版|ver)|[\(（\[【]\s*(" + Chinese + @")\s*[\)）\]】]|\b(jpn?|kr|kor|eng)\s*ver(sion)?\b|\bvers(i[oó]n|[aã]o)\s*(en\s+|em\s+)?(" + Romance + @")(?![\p{L}])|(?<![\p{L}])(" + Romance + @")\s*vers(i[oó]n|[aã]o)\b")]
     private static partial Regex LanguageVersion();
 
-    [GeneratedRegex(@"instrumental|\binst\b|伴奏|纯音乐|off\s*vocal|karaoke|カラオケ|オフボーカル|backing\s*track|消音|no\s*vocals?")]
+    // An instrument playing the tune is no vocals too; a guitar cover is often sung, so only fingerstyle is.
+    [GeneratedRegex(@"finger\s*style|指弹|ソロギター|(?<![a-z])(?:violin|viola|cello|piano|harp|flute|sax(?:ophone)?|erhu|guzheng|music\s*box|小提琴|钢琴|二胡|古筝|八音盒|ピアノ|オルゴール)\s*(?:cover|sheet|翻奏|演奏)|instrumental|\binst\b|伴奏|纯音乐|off\s*vocal|karaoke|カラオケ|オフボーカル|backing\s*track|消音|no\s*vocals?")]
     private static partial Regex NoVocals();
 
     // Another take of the same song. These words are common in titles ("Live Forever"), so
     // they only count in a bracketed part or after " - ".
-    [GeneratedRegex(@"\blive\b|现场|演唱会|remix|acoustic|piano|钢琴|\bcover\b|翻自|翻唱|sped\s*up|slowed|加速|\bdj\b")]
+    [GeneratedRegex(@"\blive\b|现场|演唱会|\btour\b|ツアー|巡演|巡回|remix|\bmix\b|acoustic|piano|钢琴|\bcover\b|翻自|翻唱|sped\s*up|slowed|加速|\bdj\b")]
     private static partial Regex Variant();
 
     /// <summary>What a title says it is besides the song: "lang:en" (an English version), "novocals" (an instrumental), "variant" (live, remix, cover…).</summary>
@@ -67,14 +71,34 @@ public static partial class TrackMatcher
         return kinds;
     }
 
-    static string LanguageOf(string marker) =>
-        marker.Contains("english") || marker.Contains('英') ? "en"
-        : marker.Contains("japanese") || marker.Contains('日') ? "ja"
-        : marker.Contains("korean") || marker.Contains('韩') ? "ko"
-        : marker.Contains("cantonese") || marker.Contains('粤') ? "yue"
-        : marker.Contains("thai") || marker.Contains('泰') ? "th"
-        : marker.Contains("闽南") || marker.Contains("台语") ? "nan"
-        : "zh";
+    /// <summary>The takes a note names: "live", "remix", "slowed".</summary>
+    internal static HashSet<string> Takes(string note) =>
+        [.. Variant().Matches(WordsHelper.ToSimplifiedChinese(note).ToLowerInvariant()).Select(m => Regex.Replace(m.Value, @"\s+", ""))];
+
+    /// <summary>Whether a text names only a version ("Live", "伴奏", "English Ver."), not a song.</summary>
+    internal static bool OnlyVersion(string s)
+    {
+        var t = WordsHelper.ToSimplifiedChinese(s).ToLowerInvariant();
+        t = Variant().Replace(NoVocals().Replace(LanguageVersion().Replace(t, ""), ""), "");
+        return Normalize(t).Length == 0 && Versions($"({s})").Count > 0;
+    }
+
+    static string LanguageOf(string marker)
+    {
+        bool Has(params string[] parts) => parts.Any(marker.Contains);
+        return Has("english", "英", "eng", "ingl") ? "en"
+            : Has("japanese", "日", "jp", "japon") ? "ja"
+            : Has("korean", "韩", "kr", "kor", "corean") ? "ko"
+            : Has("cantonese", "粤") ? "yue"
+            : Has("thai", "泰") ? "th"
+            : Has("spanish", "西", "espa", "castellan") ? "es"
+            : Has("french", "法", "franc") ? "fr"
+            : Has("german", "德", "alem") ? "de"
+            : Has("italian", "意") ? "it"
+            : Has("portuguese", "葡", "portugu") ? "pt"
+            : Has("闽南", "台语") ? "nan"
+            : "zh";
+    }
 
     /// <summary>
     /// A Latin title for one written in kana, either way round ("BETELGEUSE" for ベテルギウス), as

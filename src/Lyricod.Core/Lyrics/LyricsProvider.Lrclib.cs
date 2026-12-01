@@ -29,7 +29,7 @@ public sealed partial class LyricsProvider
                 else
                 {
                     var artist = Str(Field(response, "artistName")) ?? "";
-                    double score = TrackMatcher.Score([title], [artist], Num(Field(response, "duration")) ?? 0, track, Str(Field(response, "albumName")));
+                    double score = Score([title], [artist], Num(Field(response, "duration")) ?? 0, track, Str(Field(response, "albumName")));
                     bool titleMatched = TrackMatcher.TitleMatches([title], track);
                     search.Observe(score);
                     if (search.Accepts(score, titleMatched)) return exact.Matched(score, titleMatched);
@@ -54,7 +54,10 @@ public sealed partial class LyricsProvider
     }
 
     /// <summary>LRCLIB search results scored against <paramref name="track"/>, best first. Records without lyrics are left out.</summary>
-    public async Task<List<LyricsCandidate>> LrclibCandidates(string query, Track track, CancellationToken ct = default)
+    public Task<List<LyricsCandidate>> LrclibCandidates(string query, Track track, CancellationToken ct = default) => LrclibCandidates(query, [track], ct);
+
+    /// <summary>As <see cref="LrclibCandidates(string, Track, CancellationToken)"/>, each scored against whichever of <paramref name="tracks"/> it matches best.</summary>
+    public async Task<List<LyricsCandidate>> LrclibCandidates(string query, IReadOnlyList<Track> tracks, CancellationToken ct = default)
     {
         var res = await GetJson(new HttpRequestMessage(HttpMethod.Get, "https://lrclib.net/api/search?" + Query(("q", query))), ct, require200: true);
         var list = new List<LyricsCandidate>();
@@ -68,8 +71,8 @@ public sealed partial class LyricsProvider
             _lrclibSeen[key] = LrclibRaw(r)!;
             var artist = Str(Field(r, "artistName")) ?? "";
             var duration = Num(Field(r, "duration")) ?? 0;
-            list.Add(new LyricsCandidate(new LyricsRef(LyricsSource.Lrclib, key), title, artist, Str(Field(r, "albumName")) ?? "", duration,
-                TrackMatcher.Score([title], [artist], duration, track, Str(Field(r, "albumName"))), TrackMatcher.TitleMatches([title], track)));
+            var (score, titleMatched) = Rate(tracks, [title], [artist], duration, Str(Field(r, "albumName")));
+            list.Add(new LyricsCandidate(new LyricsRef(LyricsSource.Lrclib, key), title, artist, Str(Field(r, "albumName")) ?? "", duration, score, titleMatched));
         }
         return [.. list.OrderByDescending(c => c.Score)];
     }

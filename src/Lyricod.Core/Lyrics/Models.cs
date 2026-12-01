@@ -109,10 +109,17 @@ public sealed record Track
     /// <summary>QQ Music's ids for the exact recording, when known: lyrics are fetched for it instead of searched.</summary>
     public int? QqSongId { get; init; }
     public string? QqSongMid { get; init; }
-    /// <summary>The artist's other names ("Crowd Lu" → 卢广仲), filled in by <c>LyricsProvider</c>.</summary>
+    /// <summary>The artist's other names ("Crowd Lu" → 卢广仲), filled in by <c>LyricsProvider</c>; for a video, also
+    /// whoever else its title credits.</summary>
     public IReadOnlyList<string> ArtistAliases { get; init; } = [];
     /// <summary>The song's other titles, learned from search results ("Dream lantern" for 夢灯籠).</summary>
     public IReadOnlyList<string> TitleAliases { get; init; } = [];
+    /// <summary>The title and the artist were both read from a video's title (see <see cref="VideoTitle"/>):
+    /// a result with both is that song whatever its length.</summary>
+    public bool ArtistFromTitle { get; init; }
+    /// <summary>The video's title as the browser reported it, for a reading of it: the versions it names count
+    /// even where the reading cut them away ("… / Off Vocal").</summary>
+    public string? RawTitle { get; init; }
 }
 
 /// <summary>A search result in Choose Lyrics.</summary>

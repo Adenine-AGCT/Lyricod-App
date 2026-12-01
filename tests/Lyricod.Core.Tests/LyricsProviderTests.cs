@@ -527,12 +527,307 @@ public class LyricsProviderTests
         if (wordsTranslated) Assert.Same(words, result); else Assert.Null(result);
     }
 
+    /// <summary>NetEase knows these songs whatever is asked, each with lyrics that are its title; nothing else answers.</summary>
+    static Fixture Catalogue(params (long Id, string Title, string Artists, double Seconds)[] songs) => new(request =>
+    {
+        var uri = request.RequestUri!;
+        if (uri.AbsolutePath.Contains("cloudsearch") && uri.Query.Contains("type=1&"))
+            return Response(JsonSerializer.Serialize(new { result = new { songs = songs.Select(s => new
+            {
+                id = s.Id, name = s.Title, ar = s.Artists.Split(", ").Select(a => new { name = a }), dt = s.Seconds * 1000,
+            }) } }));
+        if (uri.AbsolutePath.Contains("lyric/v1") && songs.FirstOrDefault(s => uri.Query.Contains($"id={s.Id}&")) is { Title: { } title })
+            return Response(JsonSerializer.Serialize(new { lrc = new { lyric = "[00:01.00]" + title } }));
+        return Response("{}");
+    });
+
+    static LyricsSearch Browser() => new(false, isBrowser: true);
+
+    [Theory]
+    // The channel is the show, and the take is a minute longer than the record.
+    [InlineData("MAN WITH A MISSION×milet - 絆ノ奇跡 / THE FIRST TAKE", "THE FIRST TAKE", 287, "", 1, false)]
+    // A label's channel.
+    [InlineData("Neck Deep - Gold Steps (Official Music Video)", "Hopeless Records", 221, "", 4, false)]
+    // The artist's own channel, the title in 「」 and a tie-in note.
+    [InlineData("milet「My Voice, My Life」Music Video (テレビ朝日系・木曜ドラマ「アナログナース〜デジタルってなんなんだよ!?〜」主題歌)", "milet Official YouTube Channel", 244, "", 6, false)]
+    // YouTube's art track, which already worked.
+    [InlineData("December", "Neck Deep - Topic", 219, "Life's Not Out to Get You", 7, true)]
+    public async Task VideosFindTheirSong(string title, string channel, double seconds, string album, long song, bool foundBefore)
+    {
+        using var fixture = Catalogue(
+            (1, "絆ノ奇跡", "MAN WITH A MISSION, milet", 223),
+            (2, "絆ノ奇跡 (Instrumental)", "MAN WITH A MISSION, milet", 223),
+            (3, "絆ノ奇跡", "Cover Singer", 287),
+            (4, "Gold Steps", "Neck Deep", 193),
+            (5, "Gold Steps (Acoustic)", "Neck Deep", 221),
+            (6, "My Voice, My Life", "milet", 236),
+            (7, "December", "Neck Deep", 219),
+            (8, "December (Again)", "Neck Deep, Mark Hoppus", 250));
+        var track = new Track { Title = title, Artist = channel, Album = album, Duration = seconds };
+        var result = await fixture.Provider.GetLyrics(track, search: Browser(), ct: TestContext.Current.CancellationToken);
+        Assert.Equal(LyricsRef.Netease(song), result?.Ref);
+        // Saved under what the browser reported, which is also what the app shows.
+        Assert.True(File.Exists(Path.Combine(fixture.Dir, LyricsProvider.CacheKey(track) + ".json")));
+        // Another player that isn't a music player is judged as before.
+        var other = await fixture.Provider.GetLyrics(track, ignoreCache: true, search: new LyricsSearch(false), ct: TestContext.Current.CancellationToken);
+        Assert.Equal(foundBefore, other != null);
+    }
+
+    [Fact]
+    public async Task TitleAndArtistFromTheVideoOutweighItsLength()
+    {
+        using var fixture = Catalogue((1, "Hello", "Singer", 200), (2, "Hello", "Singer", 260), (3, "Hello", "Someone Else", 300));
+        var search = Browser();
+        var result = await fixture.Provider.GetLyrics(new Track { Title = "Singer - Hello (Official Video)", Artist = "Some Label", Duration = 300 },
+            search: search, ct: TestContext.Current.CancellationToken);
+        // The closest in length of the two with the right artist; the other singer's exact length counts against him.
+        Assert.Equal(LyricsRef.Netease(2), result?.Ref);
+        Assert.InRange(search.BestScore!.Value, 7, 8.5);
+    }
+
+    [Fact]
+    public async Task ChooseLyricsScoresAVideoAgainstEachReading()
+    {
+        // Read "Title / Artist" first, so the right song only matches the other reading.
+        using var fixture = Catalogue((1, "演员", "薛之谦", 261));
+        var video = new Track { Title = "薛之謙 / 演員【歌詞】", Artist = "HISMUSICS", Duration = 261 };
+        var songs = Browser().Songs(video);
+        Assert.Equal(("薛之謙", "演員"), (songs[0].Title, songs[0].Artist));
+        var found = await fixture.Provider.Candidates("演员 薛之谦", songs, [LyricsSource.Netease], TestContext.Current.CancellationToken);
+        Assert.True(found[0].Score >= 7);
+        // Any other player's song is scored as it is.
+        Assert.Equal([video], new LyricsSearch(false).Songs(video));
+    }
+
+    [Theory]
+    // A music service in the browser reports the song and its artist.
+    [InlineData("Bohemian Rhapsody - Remastered 2011", "Queen", 355, "Bohemian Rhapsody", "Queen", 354)]
+    [InlineData("911 / Mr. Lonely", "Tyler, The Creator", 255, "911 / Mr. Lonely", "Tyler, The Creator", 255)]
+    public async Task WholeTitleByTheChannelIsFoundAsBefore(string title, string channel, double seconds, string song, string artist, double length)
+    {
+        using var fixture = Catalogue((1, song, artist, length));
+        var track = new Track { Title = title, Artist = channel, Duration = seconds };
+        Assert.Equal(LyricsRef.Netease(1), (await fixture.Provider.GetLyrics(track, search: Browser(), ct: TestContext.Current.CancellationToken))?.Ref);
+    }
+
+    [Theory]
+    // A note that names no other recording, and the same note on both sides.
+    [InlineData("Singer - Hello (Lyric Version)", "Hello (Album Version)")]
+    [InlineData("歌手 - 你好 (官方完整版)", "你好")]
+    [InlineData("Singer - Hello (Official Video)", "Hello (2011 Remaster)")]
+    [InlineData("Singer - Hello (Remake Ver.)", "Hello (Remake Ver.)")]
+    // The same take said two ways.
+    [InlineData("Singer - Hello (Acoustic)", "Hello (Acoustic Version)")]
+    // A note after a second " - ".
+    [InlineData("Avicii - Levels - Radio Edit", "Levels")]
+    // The title in another script, either way round, and a guest.
+    [InlineData("BTS - Spring Day (Official MV)", "봄날 (Spring Day)")]
+    [InlineData("YOASOBI - 夜に駆ける", "夜に駆ける (向夜晚奔去)")]
+    [InlineData("Singer - 晴天 Sunny Day", "晴天 (Sunny Day)")]
+    [InlineData("Singer - Hello (Official Video)", "Hello (feat. Guest)")]
+    // Plain words beside Chinese ones, and one the video's own title was cleaned of.
+    [InlineData("周杰倫 - 晴天 (官方MV版)", "晴天")]
+    [InlineData("Singer - Hello (Official Visualizer Version)", "Hello")]
+    public async Task AVersionNoteThatIsNoOtherRecordingStillConfirms(string title, string song)
+    {
+        using var fixture = Catalogue((1, song, title.Split(" - ")[0], 200));
+        var track = new Track { Title = title, Artist = "Some Label", Duration = 260 };
+        Assert.Equal(LyricsRef.Netease(1), (await fixture.Provider.GetLyrics(track, search: Browser(), ct: TestContext.Current.CancellationToken))?.Ref);
+    }
+
+    [Fact]
+    public async Task AVideoWithoutVocalsIsNotLookedUpAndShowsNothingSavedBefore()
+    {
+        int requests = 0;
+        using var fixture = new Fixture(request => { if (request.RequestUri!.Host.Contains("163.com") || request.RequestUri.Host.Contains("qq.com") || request.RequestUri.Host.Contains("lrclib")) requests++; return Response("{}"); });
+        var video = new Track { Title = "Adele - Hello (Karaoke Version)", Artist = "Sing King", Duration = 295 };
+        // Saved by a version that still looked such videos up.
+        File.WriteAllText(Path.Combine(fixture.Dir, LyricsProvider.CacheKey(video) + ".json"),
+            JsonSerializer.Serialize(new RawLyrics { Source = "NetEase", Lrc = "[00:01.00]Hello", Ref = LyricsRef.Netease(1), MatchScore = 8, TitleMatched = true }));
+        Assert.Null(await fixture.Provider.GetLyrics(video, search: Browser(), ct: TestContext.Current.CancellationToken));
+        Assert.Equal(0, requests);
+        // Choose lyrics still has its readings to score against, and a pick is shown.
+        Assert.NotEmpty(Browser().Songs(video));
+        Assert.Empty(Browser().Readings(video));
+    }
+
+    [Fact]
+    public async Task ARadioEditIsANoteOnTheTitle()
+    {
+        // As a music service's page reports it; a tribute act is named after the song.
+        using var fixture = Catalogue((1, "Levels (Radio Edit)", "Levels", 331), (2, "Levels", "Avicii", 200));
+        var track = new Track { Title = "Levels - Radio Edit", Artist = "Avicii", Duration = 199 };
+        Assert.Equal(LyricsRef.Netease(2), (await fixture.Provider.GetLyrics(track, search: Browser(), ct: TestContext.Current.CancellationToken))?.Ref);
+    }
+
+    [Fact]
+    public async Task AQqResultWithAnEmptyTitleKeepsItsName()
+    {
+        using var fixture = new Fixture(request => Response(request.RequestUri!.Host == "u.y.qq.com"
+            ? """{"req":{"data":{"body":{"song":{"list":[{"mid":"ko","id":2,"name":"STAY","title":"","singer":[{"name":"BLACKPINK"}],"interval":230}]}}}}}"""
+            : "{}"));
+        var found = await fixture.Provider.QqCandidates("STAY BLACKPINK", new Track { Title = "STAY", Artist = "BLACKPINK", Duration = 230 }, TestContext.Current.CancellationToken);
+        Assert.Equal("STAY", Assert.Single(found).Title);
+    }
+
+    [Fact]
+    public async Task QqResultsAreTitledWithTheirVersion()
+    {
+        using var fixture = new Fixture(request => Response(request.RequestUri!.Host == "u.y.qq.com"
+            ? """{"req":{"data":{"body":{"song":{"list":[{"mid":"ja","id":1,"name":"STAY","title":"STAY (Japanese Ver.)","singer":[{"name":"BLACKPINK"}],"interval":231},{"mid":"ko","id":2,"name":"STAY","singer":[{"name":"BLACKPINK"}],"interval":230}]}}}}}"""
+            : "{}"));
+        var found = await fixture.Provider.QqCandidates("STAY BLACKPINK", new Track { Title = "STAY", Artist = "BLACKPINK", Duration = 230 }, TestContext.Current.CancellationToken);
+        Assert.Equal(["ko", "ja"], found.Select(c => c.Id.Id));
+        Assert.Equal("STAY (Japanese Ver.)", found[1].Title);
+        Assert.True(found[1].Score < 3);
+    }
+
+    [Theory]
+    // Talk about the song, as long as the song or a little longer.
+    [InlineData("Tate McRae \"Greedy\" Official Lyrics & Meaning | Genius Verified", "Genius", 218, "Greedy", "Tate McRae", 132)]
+    [InlineData("Coldplay - Fix You (Funeral Speech)", "BBC", 360, "Fix You", "Coldplay", 365)]
+    // A bracketed note, not the title.
+    [InlineData("Taylor Swift - Tour Diary (Paris)", "Taylor Swift", 300, "Paris", "Taylor Swift", 196)]
+    // A Short of a whole song.
+    [InlineData("Adele - Hello", "Adele", 25, "Hello", "Adele", 295)]
+    // A version the video names and the result doesn't, even where the reading cut it away.
+    [InlineData("Singer - Hello (Slowed + Reverb)", "Some Label", 300, "Hello", "Singer", 200)]
+    [InlineData("LiSA - 炎 / Off Vocal", "Some Label", 280, "炎", "LiSA", 274)]
+    [InlineData("YOASOBI「アイドル」English Ver.", "Some Label", 230, "アイドル", "YOASOBI", 213)]
+    [InlineData("Billie Eilish - lovely ft. Khalid (Instrumental)", "Some Label", 230, "lovely", "Billie Eilish, Khalid", 200)]
+    [InlineData("Chandelier - Sia - Violin Cover by Eduard Freixa", "Eduard Freixa", 228, "Chandelier", "Sia", 216)]
+    [InlineData("Ed Sheeran - Perfect - Fingerstyle Guitar Cover", "Andrew Foy", 263, "Perfect", "Ed Sheeran", 263)]
+    // A substring of a name.
+    [InlineData("GTA V - Story", "Some Channel", 230, "Story", "V", 225)]
+    // A cover at the video's very length: the cover's singer is credited first. And a name that only starts like the artist's.
+    [InlineData("BTS (방탄소년단) - FAKE LOVE (Lyrics)", "Jaeguchi", 249, "FAKE LOVE", "Ysabelle Cuevas, BTS", 249)]
+    [InlineData("V - Love Me Again (Official MV)", "HYBE LABELS", 220, "Love Me Again", "Victor, V", 190)]
+    // Some other version: of a kind with no name here, beside a tie-in, or a note of its own.
+    [InlineData("Singer - Hello (Remake Ver.)", "Some Label", 260, "Hello (Gospel Version)", "Singer", 200)]
+    [InlineData("周深 - 大鱼 (官方MV)", "Some Channel", 315, "大鱼 (电影《大鱼海棠》主题曲 网友改编)", "周深", 280)]
+    [InlineData("Singer - Hello (Official Video)", "Some Label", 260, "Hello [Re-born]", "Singer", 200)]
+    // The version after a dash inside the note, a Latin word beside Chinese ones, and another track naming the song.
+    [InlineData("Singer - Hello (Official Video)", "Some Label", 260, "Hello (Official Audio - Brazilian Version)", "Singer", 200)]
+    [InlineData("Alan Walker - Faded", "Alan Walker", 212, "Faded (抖音DJ)", "Alan Walker", 220)]
+    [InlineData("Taylor Swift - Lover (Official Music Video)", "Taylor Swift", 238, "Commentary (Lover)", "Taylor Swift", 150)]
+    // Another language's version, as QQ Music marks it.
+    [InlineData("BLACKPINK - STAY (Lyrics)", "Some Channel", 230, "STAY (日语)", "BLACKPINK", 231)]
+    public async Task NotTheSongFindsNothing(string title, string channel, double seconds, string song, string artist, double length)
+    {
+        using var fixture = Catalogue((1, song, artist, length));
+        var track = new Track { Title = title, Artist = channel, Duration = seconds };
+        Assert.Null(await fixture.Provider.GetLyrics(track, search: Browser(), ct: TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task TheWordCheckSearchesTheReadingThatFoundTheLyrics()
+    {
+        var queries = new ConcurrentQueue<string>();
+        using var fixture = new Fixture(request =>
+        {
+            var uri = request.RequestUri!;
+            if (uri.Host == "u.y.qq.com")
+                queries.Enqueue(System.Text.Json.Nodes.JsonNode.Parse(request.Content!.ReadAsStringAsync().Result)!["req"]!["param"]!["query"]!.GetValue<string>());
+            return Response(uri.AbsolutePath.Contains("cloudsearch") && uri.Query.Contains("type=1&")
+                    ? """{"result":{"songs":[{"id":1,"name":"演员","ar":[{"name":"薛之谦"}],"dt":261000}]}}"""
+                : uri.AbsolutePath.Contains("lyric/v1") ? NeteaseLyrics : "{}");
+        });
+        var video = new Track { Title = "薛之謙 / 演員【歌詞】", Artist = "HISMUSICS", Duration = 261 };
+        Assert.NotNull(await fixture.Provider.GetLyrics(video, search: Browser(), ct: TestContext.Current.CancellationToken));
+        var file = Path.Combine(fixture.Dir, LyricsProvider.CacheKey(video) + ".json");
+        // Found by the third reading ("演員" by 薛之謙), which the cache remembers.
+        Assert.Equal(2, JsonSerializer.Deserialize<RawLyrics>(File.ReadAllText(file))!.Reading);
+        Fixture.Age(file, 2);
+        queries.Clear();
+        Assert.NotNull(await fixture.Provider.GetLyrics(video, search: Browser(), ct: TestContext.Current.CancellationToken));
+        Assert.Contains("演員 薛之謙", queries);
+        Assert.DoesNotContain("薛之謙 演員", queries);
+    }
+
+    [Fact]
+    public async Task EveryBrowserLookupRecordsItsReadingAndOthersDont()
+    {
+        using var fixture = Catalogue((1, "Hello", "Singer", 200));
+        var video = new Track { Title = "Singer - Hello (Official Video)", Artist = "Some Label", Duration = 210 };
+        Assert.NotNull(await fixture.Provider.GetLyrics(video, search: Browser(), ct: TestContext.Current.CancellationToken));
+        Assert.Equal(0, JsonSerializer.Deserialize<RawLyrics>(File.ReadAllText(Path.Combine(fixture.Dir, LyricsProvider.CacheKey(video) + ".json")))!.Reading);
+        var song = new Track { Title = "Hello", Artist = "Singer", Duration = 200 };
+        Assert.NotNull(await fixture.Provider.GetLyrics(song, search: new LyricsSearch(true), ct: TestContext.Current.CancellationToken));
+        Assert.DoesNotContain("reading", File.ReadAllText(Path.Combine(fixture.Dir, LyricsProvider.CacheKey(song) + ".json")));
+    }
+
+    [Fact]
+    public async Task LyricsSavedWithoutAReadingAreCheckedAsTheWholeTitle()
+    {
+        var queries = new ConcurrentQueue<string>();
+        using var fixture = new Fixture(request =>
+        {
+            if (request.RequestUri!.Host == "u.y.qq.com")
+                queries.Enqueue(System.Text.Json.Nodes.JsonNode.Parse(request.Content!.ReadAsStringAsync().Result)!["req"]!["param"]!["query"]!.GetValue<string>());
+            return Response("{}");
+        });
+        // Saved before readings: line-timed NetEase lyrics, due for the word check.
+        var video = new Track { Title = "Singer - Hello (Official Video)", Artist = "Some Label", Duration = 210 };
+        Fixture.Age(fixture.Seed(video, 8.5, true), 2);
+        Assert.NotNull(await fixture.Provider.GetLyrics(video, search: Browser(), ct: TestContext.Current.CancellationToken));
+        Assert.Contains("Singer - Hello Some Label", queries);
+        Assert.DoesNotContain("Hello Singer", queries);
+    }
+
+    [Theory]
+    // The channel's name, cleaned, is still the artist.
+    [InlineData("Anti-Hero", "TaylorSwiftVEVO", "Anti-Hero", "Taylor Swift")]
+    [InlineData("晴天", "周杰倫 Jay Chou", "晴天", "周杰伦")]
+    public async Task TheChannelsArtistStillCounts(string title, string channel, string song, string artist)
+    {
+        using var fixture = Catalogue((1, song, artist, 200));
+        var video = new Track { Title = title, Artist = channel, Duration = 200 };
+        Assert.Equal(LyricsRef.Netease(1), (await fixture.Provider.GetLyrics(video, search: Browser(), ct: TestContext.Current.CancellationToken))?.Ref);
+    }
+
+    [Fact]
+    public async Task AParodyFindsItsOwnLyrics()
+    {
+        using var fixture = Catalogue((1, "Anaconda", "Nicki Minaj", 260), (2, "Nicki Minaj - \"Anaconda\" PARODY", "Bart Baker", 249));
+        var video = new Track { Title = "Nicki Minaj - \"Anaconda\" PARODY", Artist = "Bart Baker", Duration = 249 };
+        Assert.Equal(LyricsRef.Netease(2), (await fixture.Provider.GetLyrics(video, search: Browser(), ct: TestContext.Current.CancellationToken))?.Ref);
+    }
+
+    [Fact]
+    public async Task TheSameKindOfTakeStillConfirms()
+    {
+        using var fixture = Catalogue((1, "Hello (Live)", "Singer", 250), (2, "Hello (Remix)", "Singer", 290));
+        var video = new Track { Title = "Singer - Hello (Live)", Artist = "Some Label", Duration = 300 };
+        Assert.Equal(LyricsRef.Netease(1), (await fixture.Provider.GetLyrics(video, search: Browser(), ct: TestContext.Current.CancellationToken))?.Ref);
+    }
+
+    [Fact]
+    public async Task AClipIsNotTheSong()
+    {
+        // Under half the video's length.
+        using var fixture = Catalogue((1, "Hello", "Singer", 112));
+        var track = new Track { Title = "Singer - Hello (Official Video)", Artist = "Some Label", Duration = 318 };
+        Assert.Null(await fixture.Provider.GetLyrics(track, search: Browser(), ct: TestContext.Current.CancellationToken));
+        using var both = Catalogue((1, "Hello", "Singer", 112), (2, "Hello", "Singer", 270));
+        Assert.Equal(LyricsRef.Netease(2), (await both.Provider.GetLyrics(track, search: Browser(), ct: TestContext.Current.CancellationToken))?.Ref);
+    }
+
+    [Fact]
+    public async Task OnlyTheChannelNamingTheArtistNeedsTheLengthToo()
+    {
+        using var fixture = Catalogue((1, "Hello", "Singer", 200));
+        // The same title and artist, but the artist is only the channel's name: as before, a different length is too little.
+        Assert.Null(await fixture.Provider.GetLyrics(new Track { Title = "Hello", Artist = "Singer - Topic", Duration = 300 },
+            search: Browser(), ct: TestContext.Current.CancellationToken));
+    }
+
     static HttpResponseMessage Response(string body, HttpStatusCode status = HttpStatusCode.OK) =>
         new(status) { Content = new StringContent(body) };
 
     sealed class Fixture : IDisposable
     {
         readonly string _dir = Path.Combine(Path.GetTempPath(), "lyricod-provider-tests", Guid.NewGuid().ToString());
+        public string Dir => _dir;
         readonly StubHandler _handler;
         public LyricsProvider Provider { get; }
         public Fixture(Func<HttpRequestMessage, HttpResponseMessage> respond)

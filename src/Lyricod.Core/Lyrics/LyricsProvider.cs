@@ -42,7 +42,9 @@ public sealed partial class LyricsProvider
     {
         search ??= new LyricsSearch(isMusicPlayer: true);
         var file = CacheFile(CacheKey(track));
-        track = search.Prepare(track);
+        var readings = search.Readings(track);
+        // A video that says it has no vocals: nothing to look up, and nothing saved for it before is shown.
+        if (readings.Count == 0 && pinned == null) return null;
         if (!ignoreCache && ReadCache(file) is { } cachedRaw && (pinned == null || cachedRaw.SongRef == pinned)
             && (pinned != null || !search.AutomaticLookupAllowed || search.Accepts(cachedRaw.MatchScore, cachedRaw.TitleMatched))
             && cachedRaw.Parse() is { } cached) // cached junk (e.g. credits only) is fetched again
@@ -51,7 +53,10 @@ public sealed partial class LyricsProvider
             if (!search.AutomaticLookupAllowed || pinned != null || !NeedsWordCheck(cachedRaw, cached) || !WordCheckDue(file)) return cached;
             onCached?.Invoke(cached);
             ct.ThrowIfCancellationRequested();
-            var words = await WordTimed(await WithAliases(track, ct, allowGuess: search.IsMusicPlayer), cachedRaw, requireTitle: true, ct, search);
+            // Searched as the reading that found it; saved without one (before readings, or by a music player
+            // with the same title), as the track was searched then.
+            var song = cachedRaw.Reading is { } r && r >= 0 && r < readings.Count ? readings[r] : search.Prepare(track);
+            var words = await WordTimed(await WithAliases(song, ct, allowGuess: search.IsMusicPlayer), cachedRaw, requireTitle: true, ct, search);
             ct.ThrowIfCancellationRequested();
             if (words?.Parse() is not { } upgraded)
             {
@@ -59,41 +64,22 @@ public sealed partial class LyricsProvider
                 try { File.SetLastWriteTimeUtc(file, DateTime.UtcNow); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
                 return cached;
             }
+            if (cachedRaw.Reading != null) { words = words.Copy(); words.Reading = cachedRaw.Reading; }
             WriteCache(file, words);
             return upgraded;
         }
         if (!search.AutomaticLookupAllowed && pinned == null) return null;
-        if (pinned == null) track = await WithAliases(track, ct, allowGuess: search.IsMusicPlayer);
-        RawLyrics? raw;
+        RawLyrics? raw = null;
         if (pinned != null) raw = await Fetch(pinned, ct);
         else
         {
-            // The player's own platform comes first: its translation is the one its listeners know.
-            // Timed lyrics from any source beat untimed ones from an earlier source; untimed is the
-            // last resort. Word timing beats line timing: see WordTimed.
-            // Results whose title matches come first, from every source; one that only has the artist
-            // and length (an English title for a song listed only in Chinese) is a fallback. A player
-            // can report the wrong length (QQ Music did), and another song of the artist's with that
-            // length would otherwise win from the first source searched.
-            raw = null;
-            foreach (bool requireTitle in search.IsMusicPlayer ? new[] { true, false } : new[] { true })
+            // A video's next reading only when the one before finds nothing it can use.
+            for (int i = 0; i < readings.Count; i++)
             {
-                RawLyrics? untimed = null;
-                foreach (var (_, source) in new (LyricsSource Source, Func<Track, bool, CancellationToken, Task<RawLyrics?>> Find)[]
-                {
-                    (LyricsSource.Netease, (t, r, c) => FromNetease(t, r, c, search)),
-                    (LyricsSource.Qq, (t, r, c) => FromQq(t, r, c, search: search)),
-                    (LyricsSource.Lrclib, (t, r, c) => FromLrclib(t, r, c, search)),
-                    (LyricsSource.Amll, (t, r, c) => FromAmll(t, r, c, search)),
-                }.OrderBy(s => s.Source == search.PlayerSource ? 0 : 1))
-                {
-                    var found = await source(track, requireTitle, ct);
-                    if (found?.Parse() is not { } candidate) continue;
-                    if (candidate.IsSynced) { raw = found; break; }
-                    untimed ??= found;
-                }
-                if (raw != null) { raw = await WordTimed(track, raw, requireTitle, ct, search) ?? raw; break; }
-                if (untimed != null) { raw = untimed; break; }
+                raw = await Search(await WithAliases(readings[i], ct, allowGuess: search.IsMusicPlayer), ct, search);
+                if (raw == null || !search.Accepts(raw.MatchScore, raw.TitleMatched)) continue;
+                if (search.IsBrowser) { raw = raw.Copy(); raw.Reading = i; }
+                break;
             }
         }
         if (raw == null || pinned == null && !search.Accepts(raw.MatchScore, raw.TitleMatched)
@@ -101,6 +87,39 @@ public sealed partial class LyricsProvider
         ct.ThrowIfCancellationRequested();
         WriteCache(file, raw);
         return parsed;
+    }
+
+    /// <summary>
+    /// The player's own platform comes first: its translation is the one its listeners know.
+    /// Timed lyrics from any source beat untimed ones from an earlier source; untimed is the
+    /// last resort. Word timing beats line timing: see WordTimed.
+    /// Results whose title matches come first, from every source; one that only has the artist
+    /// and length (an English title for a song listed only in Chinese) is a fallback. A player
+    /// can report the wrong length (QQ Music did), and another song of the artist's with that
+    /// length would otherwise win from the first source searched.
+    /// </summary>
+    async Task<RawLyrics?> Search(Track track, CancellationToken ct, LyricsSearch search)
+    {
+        foreach (bool requireTitle in search.IsMusicPlayer ? new[] { true, false } : new[] { true })
+        {
+            RawLyrics? raw = null, untimed = null;
+            foreach (var (_, source) in new (LyricsSource Source, Func<Track, bool, CancellationToken, Task<RawLyrics?>> Find)[]
+            {
+                (LyricsSource.Netease, (t, r, c) => FromNetease(t, r, c, search)),
+                (LyricsSource.Qq, (t, r, c) => FromQq(t, r, c, search: search)),
+                (LyricsSource.Lrclib, (t, r, c) => FromLrclib(t, r, c, search)),
+                (LyricsSource.Amll, (t, r, c) => FromAmll(t, r, c, search)),
+            }.OrderBy(s => s.Source == search.PlayerSource ? 0 : 1))
+            {
+                var found = await source(track, requireTitle, ct);
+                if (found?.Parse() is not { } candidate) continue;
+                if (candidate.IsSynced) { raw = found; break; }
+                untimed ??= found;
+            }
+            if (raw != null) return await WordTimed(track, raw, requireTitle, ct, search) ?? raw;
+            if (untimed != null) return untimed;
+        }
+        return null;
     }
 
     /// <summary>NetEase or QQ Music lyrics with line timing only: the other may have the song word by word.</summary>
@@ -160,18 +179,27 @@ public sealed partial class LyricsProvider
         _ => Task.FromResult<RawLyrics?>(null),
     };
 
+    /// <summary>A result's score against whichever of the song's readings it matches best.</summary>
+    static (double Score, bool TitleMatched) Rate(IReadOnlyList<Track> tracks, List<string> titles, List<string> artists, double duration, string? album, IEnumerable<string>? lead = null) =>
+        tracks.Select(t => (Score(titles, artists, duration, t, album, lead), TrackMatcher.TitleMatches(titles, t))).MaxBy(r => r.Item1);
+
+    /// <summary>A result's score for a track: a video's reading has its own rules (<see cref="VideoTitle.Score"/>).</summary>
+    static double Score(IEnumerable<string> titles, IEnumerable<string> artists, double duration, Track track, string? album, IEnumerable<string>? lead = null) =>
+        track.RawTitle != null ? VideoTitle.Score(titles, artists, duration, track, album, lead) : TrackMatcher.Score(titles, artists, duration, track, album);
+
     /// <summary>
-    /// Search results from every source for Choose Lyrics, scored against <paramref name="track"/>,
-    /// best first. Among good matches, <paramref name="preferred"/> sources come first: LRCLIB
-    /// alone often has a dozen uploads of one song.
+    /// Search results from every source for Choose Lyrics, scored against whichever of <paramref name="songs"/>
+    /// (a video's readings, or just the track) each matches best, best first. Among good matches,
+    /// <paramref name="preferred"/> sources come first: LRCLIB alone often has a dozen uploads of one song.
     /// </summary>
-    public async Task<List<LyricsCandidate>> Candidates(string query, Track track, IReadOnlyList<LyricsSource> preferred, CancellationToken ct = default)
+    public async Task<List<LyricsCandidate>> Candidates(string query, IReadOnlyList<Track> songs, IReadOnlyList<LyricsSource> preferred, CancellationToken ct = default)
     {
-        track = await WithAliases(track, ct);
-        var netease = NeteaseCandidates(query, track, ct);
-        var qq = QqCandidates(query, track, ct);
-        var lrclib = LrclibCandidates(query, track, ct);
-        var amll = AmllCandidates(query, track, ct);
+        var tracks = new List<Track>();
+        foreach (var song in songs) tracks.Add(await WithAliases(song, ct));
+        var netease = NeteaseCandidates(query, tracks, ct);
+        var qq = QqCandidates(query, tracks, ct);
+        var lrclib = LrclibCandidates(query, tracks, ct);
+        var amll = AmllCandidates(query, tracks, ct);
         var all = (await netease).Concat(await qq).Concat((await lrclib).Take(10)).Concat((await amll).Take(10)).ToList();
         static int Tier(LyricsCandidate c) => c.Score >= 7 ? 2 : c.Score >= 3 ? 1 : 0;
         int Rank(LyricsCandidate c) { var i = preferred.ToList().IndexOf(c.Id.Source); return i < 0 ? preferred.Count : i; }

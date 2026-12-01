@@ -89,7 +89,7 @@ public sealed partial class ChooseLyricsWindow : Window
         var track = _model.Track;
         SongTitle.Text = track?.Title ?? L.Get("NothingPlaying");
         SongDetail.Text = track == null ? "" : $"{track.Artist} · {FormatDuration(track.Duration)}";
-        Query.Text = track == null ? "" : $"{TrackMatcher.BareTitle(track.Title)} {track.Artist}";
+        Query.Text = _model.SearchedSongs is [var song, ..] ? $"{TrackMatcher.BareTitle(song.Title)} {song.Artist}" : "";
         // Panels can't be disabled in WinUI; the controls in the search column are, one by one.
         foreach (var control in new Control[] { Query, AllFilter, NeteaseFilter, QqFilter, LrclibFilter, AmllFilter, Results })
             control.IsEnabled = track != null;

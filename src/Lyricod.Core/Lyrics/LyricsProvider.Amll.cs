@@ -214,7 +214,7 @@ public sealed partial class LyricsProvider
 
     static LyricsCandidate AmllCandidate(AmllEntry e, Track track) =>
         new(new LyricsRef(LyricsSource.Amll, e.File), e.Titles.FirstOrDefault() ?? "", string.Join(", ", e.Artists), e.Albums.FirstOrDefault() ?? "", 0,
-            TrackMatcher.Score(e.Titles, e.Artists, 0, track, string.Join(" / ", e.Albums)), TrackMatcher.TitleMatches(e.Titles, track));
+            Score(e.Titles, e.Artists, 0, track, string.Join(" / ", e.Albums)), TrackMatcher.TitleMatches(e.Titles, track));
 
     /// <summary>
     /// A name for comparing whole: Simplified Chinese, lower case, letters and digits, but unlike
@@ -259,6 +259,16 @@ public sealed partial class LyricsProvider
         return [.. index.Where(e => e.MatchTitles.Any(t => q.Length > 0 && (t.Length >= 2 && q.Contains(t) || t.Contains(q)))
                 || terms.Count > 0 && terms.All(e.MatchText.Contains))
             .Select(e => AmllCandidate(e, track)).OrderByDescending(c => c.Score)];
+    }
+
+    /// <summary>As above for a video read more than one way: each entry scored as the reading it fits best.</summary>
+    public async Task<List<LyricsCandidate>> AmllCandidates(string query, IReadOnlyList<Track> tracks, CancellationToken ct = default)
+    {
+        var best = new Dictionary<LyricsRef, LyricsCandidate>();
+        foreach (var track in tracks)
+            foreach (var c in await AmllCandidates(query, track, ct).ConfigureAwait(false))
+                if (!best.TryGetValue(c.Id, out var seen) || c.Score > seen.Score) best[c.Id] = c;
+        return [.. best.Values.OrderByDescending(c => c.Score)];
     }
 
     /// <summary>Only asked on the pass that needs the title to match: the index can't check a length.</summary>

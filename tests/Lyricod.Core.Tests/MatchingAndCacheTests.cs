@@ -16,6 +16,59 @@ public class MatchingAndCacheTests
         Assert.True(exact >= 3);
     }
 
+    [Theory]
+    [InlineData("Love Mi Ladies (French Version)", "lang:fr")]
+    [InlineData("Despacito (Spanish Version)", "lang:es")]
+    [InlineData("歌 (西班牙语版)", "lang:es")]
+    [InlineData("歌 (法语版)", "lang:fr")]
+    [InlineData("歌 (德语版)", "lang:de")]
+    [InlineData("歌 (意大利语版)", "lang:it")]
+    [InlineData("歌 (葡语版)", "lang:pt")]
+    // As QQ Music and Latin releases mark them.
+    [InlineData("STAY (日语)", "lang:ja")]
+    [InlineData("歌 (国语)", "lang:zh")]
+    [InlineData("STAY (JP Ver.)", "lang:ja")]
+    [InlineData("Song - KR ver", "lang:ko")]
+    [InlineData("Song (Eng Version)", "lang:en")]
+    [InlineData("Bailando (Versión en Inglés)", "lang:en")]
+    [InlineData("Despacito (Versão em Português)", "lang:pt")]
+    [InlineData("Song (Versión Española)", "lang:es")]
+    [InlineData("Song (Versión Castellana)", "lang:es")]
+    [InlineData("Song (Versão em Espanhol)", "lang:es")]
+    [InlineData("Song (Versión Francesa)", "lang:fr")]
+    [InlineData("Song (Versão em Alemão)", "lang:de")]
+    [InlineData("Song (Versión Japonesa)", "lang:ja")]
+    [InlineData("Song (Versión Coreana)", "lang:ko")]
+    [InlineData("Song (Versión Italiana)", "lang:it")]
+    [InlineData("Chandelier (Violin Cover)", "novocals")]
+    [InlineData("Perfect - Ed Sheeran (Fingerstyle Guitar Cover)", "novocals")]
+    [InlineData("晴天 指彈吉他", "novocals")]
+    [InlineData("Song (钢琴演奏)", "novocals")]
+    [InlineData("The Greatest (KDA Clean Mix)", "variant")]
+    public void VersionMarks(string title, string kind) => Assert.Contains(kind, TrackMatcher.Versions(title));
+
+    [Theory]
+    [InlineData("日语")]
+    [InlineData("Shakr Version")]
+    [InlineData("Español")]
+    public void WordsThatAreNotALanguageMark(string title) => Assert.DoesNotContain(TrackMatcher.Versions(title), v => v.StartsWith("lang:"));
+
+    [Fact]
+    public void AGuitarCoverIsStillSung() => Assert.DoesNotContain("novocals", TrackMatcher.Versions("Song (Guitar Cover)"));
+
+    [Fact]
+    public void TourRecordingIsAnotherTake()
+    {
+        // A player playing the tour recording still finds it, as before.
+        var live = T("Hello (Live at Budokan Tour 2024)", "Singer", 250);
+        Assert.Equal(8.5, TrackMatcher.Score(["Hello (Live at Budokan Tour 2024)"], ["Singer"], 250, live));
+        // A video of the studio song: a tour recording a little closer in length is not confirmed by the title, the studio one is.
+        var video = T("Hello", "Singer", 233) with { ArtistFromTitle = true };
+        Assert.Contains("variant", TrackMatcher.Versions("怪獣の花唄 (DOME TOUR 2026 ”SILENCE”)"));
+        Assert.True(VideoTitle.Score(["Hello"], ["Singer"], 225, video) > VideoTitle.Score(["Hello (DOME TOUR 2026)"], ["Singer"], 235, video));
+        Assert.Empty(TrackMatcher.Versions("Tourist"));
+    }
+
     /// Regression: Apple Music's English title + romanised artist picked an unrelated song.
     [Fact]
     public void MatcherUsesAliasesAndBracketedTitles()
@@ -298,5 +351,45 @@ public class LinePiecesTests
         var words = LinePieces.EstimatedWords(new LyricLine { Start = 0, End = 6, Text = "hello there my old friend" });
         Assert.Equal(["hello ", "there ", "my ", "old ", "friend"], words.Select(w => w.Text));
         Assert.Equal(0, words[0].Start);
+    }
+}
+
+public class VideoLengthTests
+{
+    [Fact]
+    public void ACoverCreditsItsSingerFirst()
+    {
+        var video = new Track { Title = "FAKE LOVE", Artist = "BTS", Duration = 319, ArtistFromTitle = true, RawTitle = "BTS (방탄소년단) 'FAKE LOVE' Official MV" };
+        Assert.True(VideoTitle.Score(["FAKE LOVE"], ["Ysabelle Cuevas", "BTS"], 249, video) < LyricsSearch.ConfidentScore);
+        Assert.True(VideoTitle.Score(["FAKE LOVE"], ["Ysabelle Cuevas, BTS"], 249, video) < LyricsSearch.ConfidentScore);
+        // NetEase lists every name of every artist: only the first artist's count.
+        Assert.True(VideoTitle.Score(["FAKE LOVE"], ["Ysabelle Cuevas", "BTS", "防弹少年团"], 249, video, lead: ["Ysabelle Cuevas"]) < LyricsSearch.ConfidentScore);
+        Assert.True(VideoTitle.Score(["FAKE LOVE"], ["防弹少年团", "BTS"], 242, video, lead: ["防弹少年团", "BTS"]) >= 7);
+        Assert.True(VideoTitle.Score(["FAKE LOVE"], ["BTS"], 242, video) >= 7);
+        // One credit string for both, as LRCLIB gives it.
+        var solo = new Track { Title = "絆ノ奇跡", Artist = "MAN WITH A MISSION", Duration = 287, ArtistFromTitle = true, RawTitle = "MAN WITH A MISSION - 絆ノ奇跡" };
+        Assert.True(VideoTitle.Score(["絆ノ奇跡"], ["MAN WITH A MISSION, milet"], 223, solo) >= 7);
+        // A name that holds a separator of its own, before a guest.
+        var guest = new Track { Title = "Old Town Road", Artist = "Lil Nas X", ArtistAliases = ["Billy Ray Cyrus"], Duration = 157, ArtistFromTitle = true, RawTitle = "Lil Nas X - Old Town Road (Official Video) ft. Billy Ray Cyrus" };
+        Assert.True(VideoTitle.Score(["Old Town Road"], ["Lil Nas X feat. Billy Ray Cyrus"], 157, guest) >= 7);
+        Assert.True(VideoTitle.Score(["Old Town Road"], ["Billy Ray Cyrus featuring Lil Nas X"], 157, guest) >= 7);
+        var band = new Track { Title = "Thunderstruck", Artist = "AC/DC", Duration = 292, ArtistFromTitle = true, RawTitle = "AC/DC - Thunderstruck (Official Video)" };
+        Assert.True(VideoTitle.Score(["Thunderstruck"], ["AC/DC, Guest"], 292, band) >= 7);
+        // A duet names either singer first.
+        var duet = new Track { Title = "絆ノ奇跡", Artist = "MAN WITH A MISSION", ArtistAliases = ["milet"], Duration = 287, ArtistFromTitle = true, RawTitle = "MAN WITH A MISSION×milet - 絆ノ奇跡 / THE FIRST TAKE" };
+        Assert.True(VideoTitle.Score(["絆ノ奇跡"], ["milet", "MAN WITH A MISSION"], 223, duet) >= 7);
+    }
+
+    [Theory]
+    [InlineData(22, 0)]
+    [InlineData(22, 208)]
+    // No length from the browser: by the channel alone there is nothing to go by.
+    [InlineData(0, 208)]
+    public void AVideoIsNotTheSongByNamesAloneWhenTheLengthCantBeIt(double video, double result)
+    {
+        var teaser = new Track { Title = "What is Love?", Artist = "TWICE", Duration = video, RawTitle = "TWICE \"What is Love?\" M/V TEASER" };
+        Assert.True(VideoTitle.Score(["What is Love?"], ["TWICE"], result, teaser) < LyricsSearch.ConfidentScore);
+        // A music player's song is scored as before.
+        Assert.Equal(6, TrackMatcher.Score(["What is Love?"], ["TWICE"], 0, teaser with { RawTitle = null }));
     }
 }

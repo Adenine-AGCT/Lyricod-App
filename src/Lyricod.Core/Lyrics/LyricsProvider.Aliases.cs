@@ -11,7 +11,7 @@ public sealed partial class LyricsProvider
         // The first credited artist ("A & B", "A / B", "A, B").
         var primary = track.Artist.Split(['&', '/', ',', '、', ';'])[0].Trim();
         if (primary.Length == 0) return track;
-        if (_aliasCache.TryGetValue((primary, allowGuess), out var cached)) return track with { ArtistAliases = cached };
+        if (_aliasCache.TryGetValue((primary, allowGuess), out var cached)) return track with { ArtistAliases = [.. track.ArtistAliases, .. cached] };
         var names = new List<string>();
         var res = await GetJson(NeteaseRequest(HttpMethod.Post,
             "https://music.163.com/api/cloudsearch/pc?" + Query(("s", primary), ("type", "100"), ("limit", "3"))), ct);
@@ -28,7 +28,7 @@ public sealed partial class LyricsProvider
         names = found.SelectMany(all => all).Where(s => TrackMatcher.Normalize(s) != want).Distinct().ToList();
         // Remembered only when NetEase answered, so a failed lookup is tried again.
         if (res != null) _aliasCache[(primary, allowGuess)] = names;
-        return track with { ArtistAliases = names };
+        return track with { ArtistAliases = [.. track.ArtistAliases, .. names] };
     }
 
     static bool IsLatinName(string s) => s.Any(char.IsLetter) && s.All(c => c < 'ɐ' || char.IsWhiteSpace(c) || char.IsPunctuation(c));

@@ -22,14 +22,18 @@ public sealed partial class LyricsProvider
     /// QQ Music search results scored against <paramref name="track"/>, best first. The current
     /// search API refuses bursts of requests (code 2001), so the older one backs it up.
     /// </summary>
-    public async Task<List<LyricsCandidate>> QqCandidates(string query, Track track, CancellationToken ct = default)
+    public Task<List<LyricsCandidate>> QqCandidates(string query, Track track, CancellationToken ct = default) => QqCandidates(query, [track], ct);
+
+    /// <summary>As <see cref="QqCandidates(string, Track, CancellationToken)"/>, each scored against whichever of <paramref name="tracks"/> it matches best.</summary>
+    public async Task<List<LyricsCandidate>> QqCandidates(string query, IReadOnlyList<Track> tracks, CancellationToken ct = default)
     {
         var songs = await QqSearch(query, ct);
         if (songs.Count == 0) songs = await QqLegacySearch(query, ct);
-        return [.. songs.Select(s => new LyricsCandidate(new LyricsRef(LyricsSource.Qq, s.Mid, s.Id), s.Title,
-                string.Join(", ", s.Artists), s.Album, s.Duration, TrackMatcher.Score([s.Title], s.Artists, s.Duration, track, s.Album),
-                TrackMatcher.TitleMatches([s.Title], track)))
-            .OrderByDescending(c => c.Score)];
+        return [.. songs.Select(s =>
+            {
+                var (score, titleMatched) = Rate(tracks, [s.Title], s.Artists, s.Duration, s.Album);
+                return new LyricsCandidate(new LyricsRef(LyricsSource.Qq, s.Mid, s.Id), s.Title, string.Join(", ", s.Artists), s.Album, s.Duration, score, titleMatched);
+            }).OrderByDescending(c => c.Score)];
     }
 
     /// <summary>Looks a song up on QQ Music by title and artist for its exact recording, album and length.</summary>
@@ -47,6 +51,7 @@ public sealed partial class LyricsProvider
         return match == null ? null : new QqSongDetails(match.Mid, match.Id, match.Album, match.AlbumMid, match.Duration);
     }
 
+    /// <summary>The title is "title" where given: only it names the version ("STAY (Japanese Ver.)"; "name" is "STAY").</summary>
     async Task<List<QqSong>> QqSearch(string query, CancellationToken ct)
     {
         var body = new JsonObject
@@ -61,7 +66,7 @@ public sealed partial class LyricsProvider
         var req = QqRequest(HttpMethod.Post, "https://u.y.qq.com/cgi-bin/musicu.fcg");
         req.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, new MediaTypeHeaderValue("application/json"));
         var res = await GetJson(req, ct);
-        return [.. Arr(Field(res, "req", "data", "body", "song", "list")).Select(s => Str(Field(s, "mid")) is { } mid && Str(Field(s, "name")) is { } name
+        return [.. Arr(Field(res, "req", "data", "body", "song", "list")).Select(s => Str(Field(s, "mid")) is { } mid && (Str(Field(s, "title")) is { Length: > 0 } full ? full : Str(Field(s, "name"))) is { } name
                 ? new QqSong(mid, (int?)Long(Field(s, "id")), name, Arr(Field(s, "singer")).Select(x => Str(Field(x, "name"))).Where(x => x != null).Select(x => x!).ToList(),
                     Str(Field(s, "album", "name")) ?? "", Num(Field(s, "interval")) ?? 0, Str(Field(s, "album", "mid")) ?? "")
                 : null).Where(s => s != null).Select(s => s!)];

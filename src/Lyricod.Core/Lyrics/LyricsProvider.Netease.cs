@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Globalization;
 
 namespace Lyricod.Core;
@@ -61,33 +62,44 @@ public sealed partial class LyricsProvider
             .Where(c => c.TitleMatched || !requireTitle).ToList();
 
     /// <summary>NetEase search results scored against <paramref name="track"/>, best first.</summary>
-    public async Task<List<LyricsCandidate>> NeteaseCandidates(string query, Track track, CancellationToken ct = default)
+    public Task<List<LyricsCandidate>> NeteaseCandidates(string query, Track track, CancellationToken ct = default) => NeteaseCandidates(query, [track], ct);
+
+    /// <summary>NetEase search results scored against whichever of <paramref name="tracks"/> each matches best, best first.</summary>
+    public async Task<List<LyricsCandidate>> NeteaseCandidates(string query, IReadOnlyList<Track> tracks, CancellationToken ct = default)
     {
         var res = await GetJson(NeteaseRequest(HttpMethod.Post,
             "https://music.163.com/api/cloudsearch/pc?" + Query(("s", query), ("type", "1"), ("limit", "20"))), ct);
-        var songs = new List<(long Id, string Name, List<string> Titles, List<string> Translated, List<string> Artists, string Artist, string Album, double Duration)>();
+        var songs = new List<(long Id, string Name, List<string> Titles, List<string> Translated, List<string> Artists, List<string> Lead, string Artist, string Album, double Duration)>();
         foreach (var song in Arr(Field(res, "result", "songs")))
         {
             if (Long(Field(song, "id")) is not { } id || Str(Field(song, "name")) is not { } name) continue;
             var ar = Arr(Field(song, "ar")).ToList();
             // Players often use romanised artist names, so aliases and translated titles count as matches too.
-            var artists = ar.SelectMany(a => new[] { Str(Field(a, "name")) }.Concat(Arr(Field(a, "alias")).Select(Str)).Concat(Arr(Field(a, "tns")).Select(Str)))
+            static List<string> NamesOf(IEnumerable<JsonNode?> credited) => credited
+                .SelectMany(a => new[] { Str(Field(a, "name")) }.Concat(Arr(Field(a, "alias")).Select(Str)).Concat(Arr(Field(a, "tns")).Select(Str)))
                 .Where(s => s != null).Select(s => s!).ToList();
+            var artists = NamesOf(ar);
             var translated = Arr(Field(song, "tns")).Select(Str).Where(s => !string.IsNullOrEmpty(s)).Select(s => s!).ToList();
             var titles = new[] { name }.Concat(Arr(Field(song, "alia")).Select(Str).Where(s => s != null).Select(s => s!)).Concat(translated).ToList();
-            songs.Add((id, name, titles, translated, artists, string.Join(", ", ar.Select(a => Str(Field(a, "name"))).Where(s => s != null)),
+            songs.Add((id, name, titles, translated, artists, NamesOf(ar.Take(1)), string.Join(", ", ar.Select(a => Str(Field(a, "name"))).Where(s => s != null)),
                 Str(Field(song, "al", "name")) ?? "", (Num(Field(song, "dt")) ?? 0) / 1000));
         }
         // A result with the playing title and artist names the song in other ways too: its translated
         // titles find the other versions (YouTube Music's "Dream lantern" is 夢灯籠, which NetEase lists
         // only under the English version, as 梦灯笼).
-        var wanted = TrackMatcher.WantedTitles(track);
-        var learned = songs.Where(s => s.Titles.Concat(s.Titles.SelectMany(TrackMatcher.Bracketed)).Any(t => wanted.Contains(TrackMatcher.Normalize(t)))
-                                       && TrackMatcher.ArtistMatches(s.Artists, track))
-            .SelectMany(s => s.Translated).Where(t => !wanted.Contains(TrackMatcher.Normalize(t))).Distinct().ToList();
-        if (learned.Count > 0) track = track with { TitleAliases = [.. track.TitleAliases, .. learned] };
-        return [.. songs.Select(s => new LyricsCandidate(LyricsRef.Netease(s.Id), s.Name, s.Artist, s.Album, s.Duration,
-                TrackMatcher.Score(s.Titles, s.Artists, s.Duration, track, s.Album), TrackMatcher.TitleMatches(s.Titles, track)))
-            .OrderByDescending(c => c.Score)];
+        Track Learn(Track track)
+        {
+            var wanted = TrackMatcher.WantedTitles(track);
+            var learned = songs.Where(s => s.Titles.Concat(s.Titles.SelectMany(TrackMatcher.Bracketed)).Any(t => wanted.Contains(TrackMatcher.Normalize(t)))
+                                           && TrackMatcher.ArtistMatches(s.Artists, track))
+                .SelectMany(s => s.Translated).Where(t => !wanted.Contains(TrackMatcher.Normalize(t))).Distinct().ToList();
+            return learned.Count > 0 ? track with { TitleAliases = [.. track.TitleAliases, .. learned] } : track;
+        }
+        tracks = [.. tracks.Select(Learn)];
+        return [.. songs.Select(s =>
+            {
+                var (score, titleMatched) = Rate(tracks, s.Titles, s.Artists, s.Duration, s.Album, s.Lead);
+                return new LyricsCandidate(LyricsRef.Netease(s.Id), s.Name, s.Artist, s.Album, s.Duration, score, titleMatched);
+            }).OrderByDescending(c => c.Score)];
     }
 }

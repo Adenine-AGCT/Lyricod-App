@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Lyricod.Core;
+using Lyricod.Platform;
 
 namespace Lyricod;
 
@@ -13,14 +14,18 @@ public sealed partial class PlaybackModel
         LoadLyrics(t, ignoreCache: true);
     }
 
+    /// <summary>The playing song as Choose Lyrics looks for it: a video in a browser is read for its song, each way it reads.</summary>
+    public List<Track> SearchedSongs => Track is { } track
+        ? new LyricsSearch(IsMusicPlayer, isBrowser: PlayerApp.IsBrowser(NowPlaying?.AppId ?? "")).Songs(track) : [];
+
     /// <summary>Searches by hand without changing the lyrics in use.</summary>
     public async Task<List<LyricsCandidate>> LyricsCandidates(string query)
     {
-        if (Track is not { } track) return [];
+        if (SearchedSongs is not { Count: > 0 } songs) return [];
         LyricsSource[] preferred = PlayerName?.Contains("QQ", StringComparison.OrdinalIgnoreCase) == true
             ? [LyricsSource.Qq, LyricsSource.Netease, LyricsSource.Lrclib, LyricsSource.Amll]
             : [LyricsSource.Netease, LyricsSource.Qq, LyricsSource.Lrclib, LyricsSource.Amll];
-        try { return await _provider.Candidates(query, track, preferred); }
+        try { return await _provider.Candidates(query, songs, preferred); }
         catch (Exception e) { LastError = "candidates: " + e.Message; return []; }
     }
 
@@ -61,7 +66,7 @@ public sealed partial class PlaybackModel
         Lyrics = null;
         CurrentIndex = null;
         BestMatchScore = null;
-        var search = new LyricsSearch(IsMusicPlayer, _settings.LookUpOtherPlayers, MusicPlayers.OwnSource(NowPlaying?.AppId));
+        var search = new LyricsSearch(IsMusicPlayer, _settings.LookUpOtherPlayers, MusicPlayers.OwnSource(NowPlaying?.AppId), PlayerApp.IsBrowser(NowPlaying?.AppId ?? ""));
         var pinned = _overrides[track].Lyrics;
         IsSearching = search.AutomaticLookupAllowed || pinned != null;
         Changed?.Invoke(Change.Lyrics | Change.Line);

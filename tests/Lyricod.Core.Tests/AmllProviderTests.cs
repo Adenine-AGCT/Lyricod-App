@@ -238,7 +238,7 @@ public class AmllProviderTests
         }, saved: false);
         // The download hasn't answered: no AMLL lyrics or results, and no waiting.
         Assert.Null(await fixture.Provider.GetLyrics(Hello, ct: TestContext.Current.CancellationToken));
-        var choices = await fixture.Provider.Candidates("Hello Singer", Hello, [LyricsSource.Amll, LyricsSource.Netease], TestContext.Current.CancellationToken);
+        var choices = await fixture.Provider.Candidates("Hello Singer", [Hello], [LyricsSource.Amll, LyricsSource.Netease], TestContext.Current.CancellationToken);
         Assert.DoesNotContain(choices, c => c.Id.Source == LyricsSource.Amll);
         // The download runs in the background: it may not have started yet.
         await Until(() => Task.FromResult(fixture.Requests.Any(r => r.RequestUri!.AbsolutePath.EndsWith("raw-lyrics-index.jsonl"))));
@@ -288,7 +288,7 @@ public class AmllProviderTests
     {
         using var fixture = new Fixture(others: true);
         var track = Hello with { Duration = length };
-        var results = await fixture.Provider.Candidates("Hello Singer", track, [LyricsSource.Netease, LyricsSource.Qq, LyricsSource.Lrclib, LyricsSource.Amll],
+        var results = await fixture.Provider.Candidates("Hello Singer", [track], [LyricsSource.Netease, LyricsSource.Qq, LyricsSource.Lrclib, LyricsSource.Amll],
             TestContext.Current.CancellationToken);
         Assert.Equal(LyricsSource.Netease, results[0].Id.Source);
         Assert.Equal(new LyricsRef(LyricsSource.Amll, HelloFile), results[1].Id);
