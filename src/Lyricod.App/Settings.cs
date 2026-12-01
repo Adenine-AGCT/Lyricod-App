@@ -79,6 +79,7 @@ public sealed class Settings : INotifyPropertyChanged
     GlassEffect _glassEffect = GlassEffect.Liquid;
     int _liquidBlur = GlassLook.Lifelike.Blur, _liquidRefraction = GlassLook.Lifelike.Refraction;
     GlassLook? _glassLookAside;
+    bool _glassAlbumLight;
     // Hide when the pointer comes in, open the mini player on a sweep then a pull down.
     IslandHover _islandHover = IslandHover.ByDirection;
     bool _islandHideWhenPaused = true;
@@ -167,6 +168,8 @@ public sealed class Settings : INotifyPropertyChanged
     /// <summary>The set that isn't showing: the others' while Lifelike shows, Lifelike's otherwise.
     /// Null until the first swap, which starts that set from its tuned values.</summary>
     public GlassLook? GlassLookAside { get => _glassLookAside; set => Set(ref _glassLookAside, value); }
+    /// <summary>Liquid glass: the cover's colour lights it, along the edge and in a glow from the cover. The same for every 3D effect.</summary>
+    public bool GlassAlbumLight { get => _glassAlbumLight; set => Set(ref _glassAlbumLight, value); }
     /// <summary>Whether this PC can run the liquid effect; <see cref="Load"/> is told.</summary>
     bool _liquidSupported = true;
     /// <summary>Which set is showing: Lifelike's only where Lifelike itself shows, on liquid glass with the 3D effect on.</summary>
@@ -208,6 +211,7 @@ public sealed class Settings : INotifyPropertyChanged
             GlassEffect = fresh.GlassEffect;
             GlassShineStyle = fresh.GlassShineStyle;
             GlassShine = fresh.GlassShine;
+            GlassAlbumLight = fresh.GlassAlbumLight;
             StartGlassLook();
         });
     }

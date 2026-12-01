@@ -111,6 +111,7 @@ public sealed partial class IslandWindow
                 AppWindow.Hide();
                 // Gone: the next song starts from its own colour, not the one this left with.
                 _accent = null;
+                _albumLight = null;
             });
         }
         UpdateBars();

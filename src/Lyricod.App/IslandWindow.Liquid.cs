@@ -170,6 +170,29 @@ public sealed partial class IslandWindow
         try { liquid.Dispose(); } catch (Exception) { }
     }
 
+    /// <summary>
+    /// Where album light comes from, in view pixels on the pill: the small cover's centre, gliding to the big one's as the
+    /// mini player opens; the pill's left end, half way down, with no cover laid out.
+    /// </summary>
+    Vector2 Lamp()
+    {
+        var small = Centre(ArtFrame);
+        // The player's content goes before its height has shrunk: where its cover was is kept for the glide back.
+        if (Expanded.Visibility == Microsoft.UI.Xaml.Visibility.Visible && Centre(BigArtFrame) is { } seen) _bigCover = seen;
+        var big = _bigCover;
+        if (small is not { } from) return big ?? new Vector2(0, (float)Pill.ActualHeight / 2);
+        return big is { } to ? Vector2.Lerp(from, to, (float)PlayerOpen()) : from;
+    }
+
+    Vector2? _bigCover;
+
+    Vector2? Centre(Microsoft.UI.Xaml.FrameworkElement cover)
+    {
+        if (cover.ActualWidth <= 0 || cover.ActualHeight <= 0) return null;
+        var centre = cover.TransformToVisual(Pill).TransformPoint(new Windows.Foundation.Point(cover.ActualWidth / 2, cover.ActualHeight / 2));
+        return new Vector2((float)centre.X, (float)centre.Y);
+    }
+
     /// <summary>Keeps the liquid glass on what's behind the island as it moves, grows and changes look.</summary>
     void UpdateLiquid()
     {
@@ -183,7 +206,8 @@ public sealed partial class IslandWindow
             _liquid.Update(Microsoft.UI.Win32Interop.GetMonitorFromDisplayId(display.DisplayId), new PointInt32(screen.X, screen.Y),
                 new RectInt32((int)Math.Round(left), (int)Math.Round(top), (int)Math.Round(width), (int)Math.Round(height)),
                 new Vector2((float)Pill.ActualWidth, (float)Pill.ActualHeight), (float)Pill.CornerRadius.BottomLeft, !Floating,
-                blur: _settings.LiquidBlur / 100f * 16, refraction: _settings.LiquidRefraction / 100f, GlassTintColour(), shine: GlassLit, _settings.GlassShineStyle);
+                blur: _settings.LiquidBlur / 100f * 16, refraction: _settings.LiquidRefraction / 100f, GlassTintColour(), shine: GlassLit, _settings.GlassShineStyle,
+                album: _settings.GlassAlbumLight ? _albumLight : null, lamp: _settings.GlassAlbumLight && _albumLight != null ? Lamp() : default);
         }
         catch (Exception e) { _liquid?.Fail(e); }
     }

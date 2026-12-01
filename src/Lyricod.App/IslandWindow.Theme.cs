@@ -31,9 +31,19 @@ public sealed partial class IslandWindow
     /// <summary>The liquid glass is showing, with its 3D effect on (it doesn't run while a floating island waits to be dragged).</summary>
     bool GlassLit => _liquid != null && _settings.GlassShine;
 
+    /// <summary>Album light's colour: the cover's, kept while the next cover hasn't come, as the accent is (see <see cref="Accent"/>).</summary>
+    Color? _albumLight;
+
+    /// <summary>Brings album light's colour up to date; only while the island shows, so a cover that comes while it's hidden isn't kept.</summary>
+    void HoldAlbumLight()
+    {
+        if (_shown) _albumLight = _model.ArtworkColor ?? (_model.ArtworkPending ? _albumLight : null);
+    }
+
     /// <summary>The pill's fill and shadow, and the glass effect behind it.</summary>
     void ApplyTheme()
     {
+        HoldAlbumLight();
         bool frosted = ApplyFrost();
         bool liquid = ApplyLiquid();
         UpdateShadow();

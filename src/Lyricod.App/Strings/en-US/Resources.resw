@@ -113,6 +113,8 @@
   <data name="GlassTintNeutral" xml:space="preserve"><value>Neutral</value></data>
   <data name="GlassTintAlbum" xml:space="preserve"><value>Album colour</value></data>
   <data name="GlassTintLight" xml:space="preserve"><value>Light</value></data>
+  <data name="GlassAlbumLight" xml:space="preserve"><value>Album light</value></data>
+  <data name="GlassAlbumLightDetail" xml:space="preserve"><value>The cover's colour lights the glass: the edge light takes it, and a soft glow spreads from the cover.</value></data>
   <data name="GlassShine" xml:space="preserve"><value>3D effect</value></data>
   <data name="GlassShineOff" xml:space="preserve"><value>Off</value></data>
   <data name="GlassShineBright" xml:space="preserve"><value>Bright</value></data>

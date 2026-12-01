@@ -204,6 +204,11 @@ public sealed partial class SettingsWindow
         SyncShine();
         Card(L.Get("GlassTint"), null, Choice(nameof(Settings.GlassTint), () => _settings.GlassTint, v => _settings.GlassTint = v,
             (GlassTint.Neutral, L.Get("GlassTintNeutral")), (GlassTint.Album, L.Get("GlassTintAlbum")), (GlassTint.Light, L.Get("GlassTintLight"))));
+        var albumLight = new ContentControl
+        {
+            Content = Toggle(nameof(Settings.GlassAlbumLight), () => _settings.GlassAlbumLight, v => _settings.GlassAlbumLight = v),
+        };
+        Card(L.Get("GlassAlbumLight"), L.Get("GlassAlbumLightDetail"), albumLight);
         Card(L.Get("GlassTransparency"), null,
             Percent(L.Get("GlassTransparency"), nameof(Settings.GlassTransparency), () => _settings.GlassTransparency, v => _settings.GlassTransparency = v, 10, 90));
         var liquidBlur = new ContentControl { Content = Percent(L.Get("LiquidBlur"), nameof(Settings.LiquidBlur), () => _settings.LiquidBlur, v => _settings.LiquidBlur = v, 0, 100) };
@@ -229,7 +234,8 @@ public sealed partial class SettingsWindow
                 GlassEffect.Liquid => L.Get("GlassEffectLiquidDetail"),
                 _ => L.Get("GlassEffectClearDetail"),
             } + (supported ? "" : " " + L.Get("GlassEffectUnsupported"));
-            liquidBlur.IsEnabled = refraction.IsEnabled = shine.IsEnabled = screenshot.IsEnabled = effect == GlassEffect.Liquid && LiquidGlass.IsSupported;
+            liquidBlur.IsEnabled = refraction.IsEnabled = shine.IsEnabled = albumLight.IsEnabled = screenshot.IsEnabled =
+                effect == GlassEffect.Liquid && LiquidGlass.IsSupported;
         }
         Watch(nameof(Settings.GlassEffect), SyncEffect);
         SyncEffect();

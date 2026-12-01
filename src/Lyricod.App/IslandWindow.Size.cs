@@ -136,19 +136,21 @@ public sealed partial class IslandWindow
     /// </summary>
     void ApplyCorners()
     {
-        double open = _expanded ? 1 : 0;
-        if (_playerMoving)
-        {
-            double closed = RowHeight + (HasSecondRow ? SecondHeight : 0);
-            double height = Pill.ActualHeight > 0 ? Pill.ActualHeight : Pill.Height;
-            open = Math.Clamp((height - closed) / ExpandedHeight, 0, 1);
-        }
-        double radius = (PillRadius + (PlayerRadius - PillRadius) * open) * LayoutScale;
+        double radius = (PillRadius + (PlayerRadius - PillRadius) * PlayerOpen()) * LayoutScale;
         var corners = Floating ? new CornerRadius(radius) : new CornerRadius(0, 0, radius, radius);
         if (Pill.CornerRadius != corners) Pill.CornerRadius = corners;
         UpdateShadow();
         if (_shaped) Shape();
         UpdateLiquid();
+    }
+
+    /// <summary>How far the mini player is open, 0 to 1: by the pill's height while it opens or closes.</summary>
+    double PlayerOpen()
+    {
+        if (!_playerMoving) return _expanded ? 1 : 0;
+        double closed = RowHeight + (HasSecondRow ? SecondHeight : 0);
+        double height = Pill.ActualHeight > 0 ? Pill.ActualHeight : Pill.Height;
+        return Math.Clamp((height - closed) / ExpandedHeight, 0, 1);
     }
 
     /// <summary>A fast start and a soft settle, without overshooting.</summary>

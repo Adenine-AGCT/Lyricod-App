@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using Lyricod.Core;
 using Lyricod.Platform;
 using Microsoft.Graphics.Canvas;
+using Microsoft.Graphics.Canvas.Brushes;
 using Microsoft.Graphics.Canvas.Effects;
 using Microsoft.Graphics.Canvas.UI.Composition;
 using Microsoft.UI.Composition;
@@ -33,9 +34,10 @@ sealed class LiquidGlass : IDisposable
     public static bool IsSupported => Environment.OSVersion.Version.Build >= 22000 && GraphicsCaptureSession.IsSupported();
 
     /// <summary>What to draw: the island's pixels on its screen, its corners and the look (<c>Shine</c>: width of the edge light in pixels, 0 for none;
-    /// <c>Band</c>: how far in from the edge Lifelike's lens bends, in pixels; <c>Scale</c>: pixels per view pixel).</summary>
+    /// <c>Band</c>: how far in from the edge Lifelike's lens bends, in pixels; <c>Scale</c>: pixels per view pixel;
+    /// <c>Light</c>: album light's colour, or null for none; <c>Lamp</c>: the cover's centre, in pixels).</summary>
     sealed record Look(RectInt32 Source, float Radius, bool SquareTop, float Blur, float Refraction, Windows.UI.Color Tint, float Shine, ShineStyle Style,
-        float Band, float Scale)
+        float Band, float Scale, Windows.UI.Color? Light, Vector2 Lamp)
     {
         public bool Lifelike => Shine > 0 && Style == ShineStyle.Lifelike;
     }
@@ -63,6 +65,14 @@ sealed class LiquidGlass : IDisposable
     ArithmeticCompositeEffect _lifted = null!;
     ArithmeticCompositeEffect _whitened = null!;
     BlendEffect _lit = null!;
+    /// <summary>Album light: the other looks' edge light in its colour, and the glow from the cover (made again only for another colour).</summary>
+    ColorMatrixEffect _coloured = null!;
+    CanvasRadialGradientBrush? _glow;
+    Windows.UI.Color _glowFor;
+
+    // Album light's tuning: how far the light goes from white toward the cover's colour; the glow's strength at the cover
+    // and half way out; its reach across (a share of the pill's width, at least so many view pixels) and down (a share of its height).
+    const float LightMix = 0.8f, GlowCentre = 0.40f, GlowMiddle = 0.11f, GlowAcross = 0.46f, GlowLeast = 140, GlowDown = 1.25f;
 
     GraphicsCaptureItem? _item;
     Direct3D11CaptureFramePool? _pool;
@@ -199,6 +209,7 @@ sealed class LiquidGlass : IDisposable
                 Source1 = _dimmed, Source2 = _gain, Source1Amount = 1, MultiplyAmount = -1.4f, Source2Amount = 1.4f, ClampOutput = true,
             };
             _lit = new BlendEffect { Background = _lifted, Foreground = _whitened, Mode = BlendEffectMode.Darken };
+            _coloured = new ColorMatrixEffect();
             _graphics = CanvasComposition.CreateCompositionGraphicsDevice(compositor, _device);
             _surface = _graphics.CreateDrawingSurface(new Windows.Foundation.Size(1, 1),
                 Microsoft.Graphics.DirectX.DirectXPixelFormat.B8G8R8A8UIntNormalized, Microsoft.Graphics.DirectX.DirectXAlphaMode.Premultiplied);
@@ -223,10 +234,11 @@ sealed class LiquidGlass : IDisposable
     /// Follows the island: its screen (<paramref name="monitor"/>, whose top-left is <paramref
     /// name="origin"/>), its bounds there (<paramref name="pill"/>, pixels), its size and corner
     /// radius in view pixels, and the look (blur in view pixels; refraction as the setting, 0 to 1;
-    /// whether the edge catches the light).
+    /// whether the edge catches the light), and album light's colour (the cover's, or null for none) with
+    /// the cover's centre in view pixels.
     /// </summary>
     public void Update(nint monitor, PointInt32 origin, RectInt32 pill, Vector2 size, float radius, bool squareTop,
-        float blur, float refraction, Windows.UI.Color tint, bool shine, ShineStyle style)
+        float blur, float refraction, Windows.UI.Color tint, bool shine, ShineStyle style, Windows.UI.Color? album, Vector2 lamp)
     {
         if (_disposed || Failed) return;
         try
@@ -242,7 +254,8 @@ sealed class LiquidGlass : IDisposable
             float reach = lifelike ? (float)LiquidLens.LifelikeReach(size.X, size.Y) * refraction * 2 : refraction * 14;
             float band = lifelike ? (float)LiquidLens.LifelikeBand(size.X, size.Y) : 0;
             _look = new Look(new RectInt32(pill.X - origin.X, pill.Y - origin.Y, pill.Width, pill.Height), radius * scale, squareTop,
-                blur * scale, reach * scale, tint, shine ? 1.5f * scale : 0, style, band * scale, scale);
+                blur * scale, reach * scale, tint, shine ? 1.5f * scale : 0, style, band * scale, scale,
+                album is { } c ? Windows.UI.Color.FromArgb(255, Mix(c.R), Mix(c.G), Mix(c.B)) : null, lamp * scale);
             if (monitor != _monitor) Start(monitor);
             else if (_screen != null)
             {
@@ -598,7 +611,19 @@ sealed class LiquidGlass : IDisposable
         session.Clear(Microsoft.UI.Colors.Transparent);
         session.DrawImage(_vivid);
         session.FillRectangle(0, 0, width, height, look.Tint);
-        if (look.Shine > 0) session.DrawImage(Light(width, height, look.Radius, look.SquareTop, look.Shine, look.Style));
+        Glow(session, width, height, look);
+        if (look.Shine <= 0) return;
+        var light = Light(width, height, look.Radius, look.SquareTop, look.Shine, look.Style);
+        if (look.Light == null)
+        {
+            session.DrawImage(light);
+            return;
+        }
+        // White light, and Soft's black shade, premultiplied: multiplying its colour keeps the shade black.
+        var (r, g, b) = Levels(look);
+        _coloured.Source = light;
+        _coloured.ColorMatrix = new Matrix5x4 { M11 = r, M22 = g, M33 = b, M44 = 1 };
+        session.DrawImage(_coloured);
     }
 
     /// <summary>
@@ -631,10 +656,45 @@ sealed class LiquidGlass : IDisposable
         var light = Light(width, height, look.Radius, look.SquareTop, look.Scale, look.Style);
         _shade.Source = light;
         _gain.Source = light;
+        // The light bitmap's red, in album light's colour: what shows through is lifted toward it.
+        var (r, g, b) = Levels(look);
+        _gain.ColorMatrix = new Matrix5x4 { M11 = r, M12 = g, M13 = b, M44 = 1 };
         using var session = CanvasComposition.CreateDrawingSession(_surface);
         session.Clear(Microsoft.UI.Colors.Transparent);
         session.DrawImage(_lit);
+        Glow(session, width, height, look);
     }
+
+    static byte Mix(byte level) => (byte)Math.Round(255 + LightMix * (level - 255));
+
+    /// <summary>The edge light's colour, 0 to 1: album light's, or white.</summary>
+    static (float R, float G, float B) Levels(Look look) =>
+        look.Light is { } c ? (c.R / 255f, c.G / 255f, c.B / 255f) : (1, 1, 1);
+
+    /// <summary>Album light's glow, spreading from the cover over the glass, added to what's drawn.</summary>
+    void Glow(CanvasDrawingSession session, int width, int height, Look look)
+    {
+        if (look.Light is not { } colour) return;
+        if (_glow == null || !_glowFor.Equals(colour))
+        {
+            DisposeOwned(ref _glow);
+            _glow = new CanvasRadialGradientBrush(_device, new CanvasGradientStop[]
+            {
+                new() { Position = 0, Color = Faded(colour, GlowCentre) },
+                new() { Position = 0.5f, Color = Faded(colour, GlowMiddle) },
+                new() { Position = 1, Color = Faded(colour, 0) },
+            });
+            _glowFor = colour;
+        }
+        _glow.Center = look.Lamp;
+        _glow.RadiusX = Math.Max(GlowAcross * width, GlowLeast * look.Scale);
+        _glow.RadiusY = GlowDown * height;
+        session.Blend = CanvasBlend.Add;
+        session.FillRectangle(0, 0, width, height, _glow);
+        session.Blend = CanvasBlend.SourceOver;
+    }
+
+    static Windows.UI.Color Faded(Windows.UI.Color c, float alpha) => Windows.UI.Color.FromArgb((byte)Math.Round(255 * alpha), c.R, c.G, c.B);
 
     /// <summary>The lens map (see <see cref="LiquidLens"/>), made again only when the island's shape changes. With a <paramref name="band"/> (pixels) it's Lifelike's.</summary>
     CanvasBitmap Lens(int width, int height, float radius, bool squareTop, float band = 0)
@@ -738,6 +798,8 @@ sealed class LiquidGlass : IDisposable
         DisposeOwned(ref _clip);
         DisposeOwned(ref _brush);
         DisposeOwned(ref _shape);
+        DisposeOwned(ref _glow);
+        DisposeOwned(ref _coloured);
         DisposeOwned(ref _lit);
         DisposeOwned(ref _whitened);
         DisposeOwned(ref _lifted);

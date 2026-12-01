@@ -113,6 +113,8 @@
   <data name="GlassTintNeutral" xml:space="preserve"><value>中性</value></data>
   <data name="GlassTintAlbum" xml:space="preserve"><value>专辑颜色</value></data>
   <data name="GlassTintLight" xml:space="preserve"><value>浅色</value></data>
+  <data name="GlassAlbumLight" xml:space="preserve"><value>专辑光照</value></data>
+  <data name="GlassAlbumLightDetail" xml:space="preserve"><value>封面的主色照亮玻璃：边缘高光染上这个颜色，柔光从封面向外散开。</value></data>
   <data name="GlassShine" xml:space="preserve"><value>立体效果</value></data>
   <data name="GlassShineOff" xml:space="preserve"><value>关</value></data>
   <data name="GlassShineBright" xml:space="preserve"><value>明亮</value></data>

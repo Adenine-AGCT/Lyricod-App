@@ -150,6 +150,26 @@ public class IslandSettingsTests
     }
 
     [Fact]
+    public void AlbumLightIsOffUntilChosenRoundTripsAndIsRestoredOff()
+    {
+        var settings = new Settings();
+        Assert.False(settings.GlassAlbumLight);
+        Assert.False(Settings.Read(OldFile)!.GlassAlbumLight);
+        var changed = new List<string?>();
+        settings.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        settings.GlassAlbumLight = true;
+        settings.GlassAlbumLight = true;
+        Assert.Equal([nameof(Settings.GlassAlbumLight)], changed);
+        var saved = Settings.Read(JsonSerializer.Serialize(settings, Json))!;
+        Assert.True(saved.GlassAlbumLight);
+        // Not part of a look: trading the sets keeps it.
+        saved.ChooseGlassShine(ShineStyle.Bright);
+        Assert.True(saved.GlassAlbumLight);
+        saved.RestoreGlassDefaults();
+        Assert.False(saved.GlassAlbumLight);
+    }
+
+    [Fact]
     public void AStyleThisVersionCantReadIsBright()
     {
         Assert.Equal(ShineStyle.Bright, Settings.Read("{\"GlassTransparency\":70,\"GlassShineStyle\":\"Mirror\"}")!.GlassShineStyle);

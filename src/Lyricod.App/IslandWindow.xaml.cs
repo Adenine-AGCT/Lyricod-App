@@ -274,7 +274,13 @@ public sealed partial class IslandWindow : Window
         UpdatePaused();
         if (change.HasFlag(PlaybackModel.Change.Track)) UpdateSong();
         if (change.HasFlag(PlaybackModel.Change.Artwork)) _ = ApplyArtwork();
-        else if (change.HasFlag(PlaybackModel.Change.ArtworkWait)) ApplyColour();
+        else if (change.HasFlag(PlaybackModel.Change.ArtworkWait))
+        {
+            ApplyColour();
+            // Album light held for this cover lets go when none came.
+            HoldAlbumLight();
+            if (_settings.GlassAlbumLight) UpdateLiquid();
+        }
         // Hidden, the lyric needn't keep up: coming up renders it.
         if (UpdateVisibility() || !_shown) return;
         if (change.HasFlag(PlaybackModel.Change.Track) || change.HasFlag(PlaybackModel.Change.Lyrics) || change.HasFlag(PlaybackModel.Change.Line))
@@ -322,7 +328,7 @@ public sealed partial class IslandWindow : Window
                     Place();
                     break;
                 case nameof(Settings.IslandTheme) or nameof(Settings.GlassTransparency) or nameof(Settings.GlassTint) or nameof(Settings.GlassShine) or nameof(Settings.GlassShineStyle)
-                    or nameof(Settings.GlassEffect) or nameof(Settings.LiquidBlur) or nameof(Settings.LiquidRefraction):
+                    or nameof(Settings.GlassEffect) or nameof(Settings.LiquidBlur) or nameof(Settings.LiquidRefraction) or nameof(Settings.GlassAlbumLight):
                     ApplyTheme();
                     break;
                 case nameof(Settings.IslandY) when _settings.IslandX == null && _settings.IslandY == null:
