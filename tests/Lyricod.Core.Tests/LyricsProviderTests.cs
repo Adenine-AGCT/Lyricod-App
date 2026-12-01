@@ -537,7 +537,10 @@ public class LyricsProviderTests
         public LyricsProvider Provider { get; }
         public Fixture(Func<HttpRequestMessage, HttpResponseMessage> respond)
         {
-            _handler = new StubHandler(respond);
+            // The AMLL database's index is fetched on the side, whenever a lookup gets as far as it: these tests
+            // are about the other sources (see AmllProviderTests).
+            _handler = new StubHandler(request => request.RequestUri!.Host is "raw.githubusercontent.com" or "cdn.jsdelivr.net" or "amll-ttml-db.gbclstudio.cn"
+                ? new HttpResponseMessage(HttpStatusCode.NotFound) : respond(request));
             Provider = new LyricsProvider(_dir, "test", _handler);
         }
         public string Seed(Track track, double? score = null, bool? titleMatched = null)

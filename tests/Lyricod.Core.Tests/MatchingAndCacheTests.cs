@@ -149,6 +149,55 @@ public class MatchingAndCacheTests
         Assert.Equal(saved[to].Lyrics, new TrackOverrides(file)[to].Lyrics);
     }
 
+    /// 0.6.0 to 0.8.2 read overrides.json as a whole: one value they don't know would lose every song's choices.
+    [Fact]
+    public void AnAmllPinLeavesOlderVersionsTheirOtherChoices()
+    {
+        using var dir = new TempDirectory();
+        var file = Path.Combine(dir.Path, "overrides.json");
+        var amllSong = T("Hello", "Singer", 120);
+        var qqSong = T("晴天", "周杰伦", 269);
+        var offsetSong = T("Other", "Someone", 200);
+        var overrides = new TrackOverrides(file);
+        overrides[qqSong] = new TrackOverride { Lyrics = new LyricsRef(LyricsSource.Qq, "0039MnYb0qxYhV", 97773), Offset = 0.5 };
+        overrides[amllSong] = new TrackOverride { Lyrics = new LyricsRef(LyricsSource.Amll, "1738316512675-42143735-bd929d58.ttml"), Offset = -0.25 };
+        overrides[offsetSong] = new TrackOverride { Offset = 1 };
+
+        var old = JsonSerializer.Deserialize<Dictionary<string, OldTrackOverride>>(File.ReadAllText(file))!;
+        Assert.Equal(new OldLyricsRef(OldLyricsSource.Qq, "0039MnYb0qxYhV", 97773), old[LyricsProvider.CacheKey(qqSong)].Pinned);
+        Assert.Equal(0.5, old[LyricsProvider.CacheKey(qqSong)].Offset);
+        Assert.Null(old[LyricsProvider.CacheKey(amllSong)].Pinned);
+        Assert.Equal(-0.25, old[LyricsProvider.CacheKey(amllSong)].Offset);
+        Assert.Equal(1, old[LyricsProvider.CacheKey(offsetSong)].Offset);
+        // And this version reads its own pin back.
+        Assert.Equal(new LyricsRef(LyricsSource.Amll, "1738316512675-42143735-bd929d58.ttml"), new TrackOverrides(file)[amllSong].Lyrics);
+        var choice = overrides[amllSong];
+        choice.Lyrics = LyricsRef.Netease(7);
+        overrides[amllSong] = choice;
+        Assert.DoesNotContain("pinnedAmll", File.ReadAllText(file));
+    }
+
+    // The shapes 0.8.2 reads overrides.json with.
+    [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<OldLyricsSource>))]
+    enum OldLyricsSource
+    {
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("netease")] Netease,
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("qq")] Qq,
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("lrclib")] Lrclib,
+    }
+
+    sealed record OldLyricsRef(
+        [property: System.Text.Json.Serialization.JsonPropertyName("source")] OldLyricsSource Source,
+        [property: System.Text.Json.Serialization.JsonPropertyName("id")] string Id,
+        [property: System.Text.Json.Serialization.JsonPropertyName("qqID")] int? QqId = null);
+
+    sealed class OldTrackOverride
+    {
+        [System.Text.Json.Serialization.JsonPropertyName("pinned")] public OldLyricsRef? Pinned { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyName("neteaseID")] public long? NeteaseId { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyName("offset")] public double? Offset { get; set; }
+    }
+
     /// Cache files written by the macOS app read the same here.
     [Fact]
     public void ReadsMacCacheFormat()

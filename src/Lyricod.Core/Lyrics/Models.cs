@@ -83,10 +83,11 @@ public enum LyricsSource
     [JsonStringEnumMemberName("netease")] Netease,
     [JsonStringEnumMemberName("qq")] Qq,
     [JsonStringEnumMemberName("lrclib")] Lrclib,
+    [JsonStringEnumMemberName("amll")] Amll,
 }
 
 /// <summary>Where a set of lyrics lives: a song in one of the lyric sources.</summary>
-/// <param name="Id">NetEase song id, QQ Music songmid, or LRCLIB record id.</param>
+/// <param name="Id">NetEase song id, QQ Music songmid, LRCLIB record id, or AMLL TTML DB file name.</param>
 /// <param name="QqId">QQ Music's numeric song id, needed for word-by-word lyrics.</param>
 public sealed record LyricsRef(
     [property: JsonPropertyName("source")] LyricsSource Source,

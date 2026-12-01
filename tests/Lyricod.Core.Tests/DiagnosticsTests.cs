@@ -126,6 +126,14 @@ public class DiagnosticsTests
     }
 
     [Fact]
+    public void NamesTheAmllFile()
+    {
+        var lyrics = new Lyrics([new LyricLine { Text = "a", Words = [new(0, 1, "a")] }], "AMLL TTML DB") { Ref = new LyricsRef(LyricsSource.Amll, "1-2-abc.ttml") };
+        string text = Diagnostics.Text("dev", "Windows", "x64", null, null, false, new Track { Title = "t", Artist = "a" }, lyrics, false, false, 0, 0);
+        Assert.Contains("Lyrics: AMLL TTML DB, word by word, 1 line (amll:1-2-abc.ttml)\n", text);
+    }
+
+    [Fact]
     public void SaysWhetherThePlayerGivesItsPosition()
     {
         string with = Diagnostics.Text("dev", "Windows", "x64", "NetEase", "cloudmusic.exe", true, null, null, false, false, 0, 0, playerTimeline: true);

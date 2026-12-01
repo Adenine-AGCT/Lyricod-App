@@ -61,7 +61,8 @@ public static class Diagnostics
         {
             string Name(LyricsSource? s) => s switch
             {
-                LyricsSource.Qq => "QQ Music", LyricsSource.Netease => "NetEase", LyricsSource.Lrclib => "LRCLIB", _ => lyrics.Source,
+                LyricsSource.Qq => "QQ Music", LyricsSource.Netease => "NetEase", LyricsSource.Lrclib => "LRCLIB",
+                LyricsSource.Amll => "AMLL TTML DB", _ => lyrics.Source,
             };
             string source = Name(lyrics.Ref?.Source);
             string kind = !lyrics.IsSynced ? "unsynced" : lyrics.IsWordSynced ? "word by word" : "line by line";

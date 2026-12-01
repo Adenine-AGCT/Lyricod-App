@@ -5,7 +5,9 @@ namespace Lyricod.Core;
 
 /// <summary>
 /// Finds lyrics for a track: the player's own platform first, then NetEase (best coverage for
-/// Chinese music, with translations and word timing), QQ Music and LRCLIB. Cached on disk.
+/// Chinese music, with translations and word timing), QQ Music and LRCLIB. When none has synced
+/// lyrics whose title matches, the AMLL TTML DB, if the song is clearly in it (the same title in
+/// full and the same artist). Cached on disk.
 /// </summary>
 public sealed partial class LyricsProvider
 {
@@ -82,6 +84,7 @@ public sealed partial class LyricsProvider
                     (LyricsSource.Netease, (t, r, c) => FromNetease(t, r, c, search)),
                     (LyricsSource.Qq, (t, r, c) => FromQq(t, r, c, search: search)),
                     (LyricsSource.Lrclib, (t, r, c) => FromLrclib(t, r, c, search)),
+                    (LyricsSource.Amll, (t, r, c) => FromAmll(t, r, c, search)),
                 }.OrderBy(s => s.Source == search.PlayerSource ? 0 : 1))
                 {
                     var found = await source(track, requireTitle, ct);
@@ -152,7 +155,9 @@ public sealed partial class LyricsProvider
         LyricsSource.Netease when long.TryParse(r.Id, out var id) => FetchNetease(id, ct),
         LyricsSource.Netease => Task.FromResult<RawLyrics?>(null),
         LyricsSource.Qq => FetchQqSong(r.Id, r.QqId, ct),
-        _ => FetchLrclib(r.Id, ct),
+        LyricsSource.Lrclib => FetchLrclib(r.Id, ct),
+        LyricsSource.Amll => FetchAmll(r.Id, ct),
+        _ => Task.FromResult<RawLyrics?>(null),
     };
 
     /// <summary>
@@ -166,7 +171,8 @@ public sealed partial class LyricsProvider
         var netease = NeteaseCandidates(query, track, ct);
         var qq = QqCandidates(query, track, ct);
         var lrclib = LrclibCandidates(query, track, ct);
-        var all = (await netease).Concat(await qq).Concat((await lrclib).Take(10)).ToList();
+        var amll = AmllCandidates(query, track, ct);
+        var all = (await netease).Concat(await qq).Concat((await lrclib).Take(10)).Concat((await amll).Take(10)).ToList();
         static int Tier(LyricsCandidate c) => c.Score >= 7 ? 2 : c.Score >= 3 ? 1 : 0;
         int Rank(LyricsCandidate c) { var i = preferred.ToList().IndexOf(c.Id.Source); return i < 0 ? preferred.Count : i; }
         return all.Select((c, i) => (c, i))

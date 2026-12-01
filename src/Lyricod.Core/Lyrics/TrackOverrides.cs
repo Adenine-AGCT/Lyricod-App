@@ -7,6 +7,11 @@ namespace Lyricod.Core;
 public sealed class TrackOverride
 {
     [JsonPropertyName("pinned")] public LyricsRef? Pinned { get; set; }
+    /// <summary>
+    /// A pinned AMLL TTML DB file. Kept out of <see cref="Pinned"/>: 0.8.2 and earlier can't read that
+    /// source there, and would drop every song's choices on their next save.
+    /// </summary>
+    [JsonPropertyName("pinnedAmll"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? PinnedAmll { get; set; }
     /// <summary>Older macOS files stored only a NetEase id.</summary>
     [JsonPropertyName("neteaseID")] public long? NeteaseId { get; set; }
     [JsonPropertyName("offset")] public double? Offset { get; set; }
@@ -14,8 +19,14 @@ public sealed class TrackOverride
     [JsonIgnore]
     public LyricsRef? Lyrics
     {
-        get => Pinned ?? (NeteaseId is { } id ? LyricsRef.Netease(id) : null);
-        set { Pinned = value; NeteaseId = null; }
+        get => Pinned ?? (PinnedAmll is { } file ? new LyricsRef(LyricsSource.Amll, file) : NeteaseId is { } id ? LyricsRef.Netease(id) : null);
+        set
+        {
+            bool amll = value?.Source == LyricsSource.Amll;
+            Pinned = amll ? null : value;
+            PinnedAmll = amll ? value!.Id : null;
+            NeteaseId = null;
+        }
     }
 
     [JsonIgnore] public bool IsEmpty => Lyrics == null && (Offset ?? 0) == 0;

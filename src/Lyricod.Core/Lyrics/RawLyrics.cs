@@ -13,6 +13,8 @@ public sealed class RawLyrics
     /// <summary>QQ Music word-by-word lyrics (decrypted QRC).</summary>
     [JsonPropertyName("qrc")] public string? Qrc { get; set; }
     [JsonPropertyName("plain")] public string? Plain { get; set; }
+    /// <summary>An AMLL TTML DB file as fetched.</summary>
+    [JsonPropertyName("ttml")] public string? Ttml { get; set; }
     /// <summary>The source's own romanisation (NetEase's romaji LRC, QQ Music's decrypted romaji QRC).</summary>
     [JsonPropertyName("romanization")] public string? Romanization { get; set; }
     /// <summary>Older macOS cache entries only recorded a NetEase id; see <see cref="SongRef"/>.</summary>
@@ -40,7 +42,8 @@ public sealed class RawLyrics
     public Lyrics? Parse()
     {
         Lyrics? l = null;
-        if (!string.IsNullOrEmpty(Yrc)) l = LyricParser.ParseYrc(Yrc, Translation, Source);
+        if (!string.IsNullOrEmpty(Ttml)) l = LyricParser.ParseTtml(Ttml, Source);
+        if (l == null && !string.IsNullOrEmpty(Yrc)) l = LyricParser.ParseYrc(Yrc, Translation, Source);
         if (l == null && !string.IsNullOrEmpty(Qrc)) l = LyricParser.ParseQrc(Qrc, Translation, Source);
         if (l == null && !string.IsNullOrEmpty(Lrc)) l = LyricParser.ParseLrc(Lrc, Translation, Source);
         if (l == null && !string.IsNullOrEmpty(Plain)) l = LyricParser.PlainText(Plain, Source);
