@@ -302,8 +302,9 @@ public sealed partial class LyricsWindow : Window
     async Task ApplyArtwork()
     {
         var bytes = _model.Artwork;
-        var cover = await Images.FromBytes(bytes, 480);
-        var small = await Images.FromBytes(bytes, 96);
+        var size = _model.ArtworkSize;
+        var cover = await Images.FromBytes(bytes, 480, size);
+        var small = await Images.FromBytes(bytes, 96, size);
         if (!ReferenceEquals(bytes, _model.Artwork)) return; // the song moved on
         BigCover.Source = cover;
         SmallCover.Source = small;

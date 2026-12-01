@@ -76,8 +76,9 @@ sealed class ArtworkDrift
             await input.WriteAsync(System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsBuffer(bytes));
             input.Seek(0);
             var decoder = await BitmapDecoder.CreateAsync(input);
-            var pixels = (await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied,
-                new BitmapTransform { ScaledWidth = side, ScaledHeight = side, InterpolationMode = BitmapInterpolationMode.Fant },
+            var square = Images.Square(decoder, side, oriented: true);
+            square.InterpolationMode = BitmapInterpolationMode.Fant;
+            var pixels = (await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, square,
                 ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage)).DetachPixelData();
             await Task.Run(() => ArtworkBlur.Soften(pixels, side, side, 6, 1.6));
             var output = new InMemoryRandomAccessStream();

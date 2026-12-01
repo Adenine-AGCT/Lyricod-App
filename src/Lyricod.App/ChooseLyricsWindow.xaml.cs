@@ -109,7 +109,7 @@ public sealed partial class ChooseLyricsWindow : Window
     {
         var bytes = _model.Artwork;
         Cover.Source = null;
-        var image = await Images.FromBytes(bytes, 96);
+        var image = await Images.FromBytes(bytes, 96, _model.ArtworkSize);
         if (!_closed && ReferenceEquals(bytes, _model.Artwork)) Cover.Source = image;
     }
 

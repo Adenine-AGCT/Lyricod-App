@@ -45,7 +45,7 @@
                         <Border Width="56" Height="56" CornerRadius="8" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                             <Grid>
                                 <FontIcon Glyph="&#xE8D6;" FontSize="20" Opacity="0.5" />
-                                <Image x:Name="Art" Stretch="UniformToFill" />
+                                <Image x:Name="Art" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Grid>
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">

@@ -60,7 +60,7 @@ public sealed partial class PlaybackModel
         _artworkWait.Start();
     }
 
-    /// <summary>The cover's main colour and its size in pixels.</summary>
+    /// <summary>The cover's main colour (of the part that shows) and its size in pixels.</summary>
     static async Task<(Windows.UI.Color? Colour, (int, int) Size)> Inspect(byte[] bytes)
     {
         using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
@@ -69,7 +69,7 @@ public sealed partial class PlaybackModel
         var decoder = await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(stream);
         var pixels = await decoder.GetPixelDataAsync(
             Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied,
-            new Windows.Graphics.Imaging.BitmapTransform { ScaledWidth = 32, ScaledHeight = 32 },
+            Images.Square(decoder, 32, oriented: false),
             Windows.Graphics.Imaging.ExifOrientationMode.IgnoreExifOrientation, Windows.Graphics.Imaging.ColorManagementMode.DoNotColorManage);
         var size = ((int)decoder.OrientedPixelWidth, (int)decoder.OrientedPixelHeight);
         return (Lyricod.Core.ArtworkColor.Dominant(pixels.DetachPixelData()) is { } c ? Windows.UI.Color.FromArgb(255, c.R, c.G, c.B) : null, size);

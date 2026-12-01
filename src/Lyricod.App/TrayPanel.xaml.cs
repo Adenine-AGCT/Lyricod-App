@@ -261,7 +261,7 @@ public sealed partial class TrayPanel : Window
             TimingStatus.Text = offset > 0 ? L.Format("LyricsEarlierBy", amount)
                 : offset < 0 ? L.Format("LyricsLaterBy", amount) : L.Get("MatchesTheSong");
 
-            var art = await Images.FromBytes(_model.Artwork, 112);
+            var art = await Images.FromBytes(_model.Artwork, 112, _model.ArtworkSize);
             if (ReferenceEquals(track, _model.Track)) Art.Source = art;
         }
         catch (Exception) { }

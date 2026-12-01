@@ -33,7 +33,7 @@
                             <ColumnDefinition x:Name="BarsColumn" Width="22" />
                         </Grid.ColumnDefinitions>
                         <Border x:Name="ArtFrame" Width="22" Height="22" CornerRadius="6" Background="#33FFFFFF">
-                            <Image x:Name="Art" Stretch="UniformToFill" />
+                            <Image x:Name="Art" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <Grid Grid.Column="1" x:Name="LyricBox" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <!-- Dimmed by the wrapper, not the text: the sweep takes the text's shape. Colours and
@@ -67,7 +67,7 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <Border x:Name="BigArtFrame" Width="34" Height="34" CornerRadius="7" Background="#33FFFFFF">
-                                <Image x:Name="BigArt" Stretch="UniformToFill" />
+                                <Image x:Name="BigArt" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                             <StackPanel x:Name="SongLabels" Grid.Column="1" VerticalAlignment="Center" Spacing="1">
                                 <TextBlock x:Name="SongTitle" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />

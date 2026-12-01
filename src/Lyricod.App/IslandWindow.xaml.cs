@@ -367,8 +367,9 @@ public sealed partial class IslandWindow : Window
     {
         var bytes = _model.Artwork;
         double scale = LayoutScale;
-        var small = await Images.FromBytes(bytes, (int)Math.Ceiling(44 * scale));
-        var big = await Images.FromBytes(bytes, (int)Math.Ceiling(68 * scale));
+        var size = _model.ArtworkSize;
+        var small = await Images.FromBytes(bytes, (int)Math.Ceiling(44 * scale), size);
+        var big = await Images.FromBytes(bytes, (int)Math.Ceiling(68 * scale), size);
         if (_closed || !ReferenceEquals(bytes, _model.Artwork) || scale != LayoutScale) return;
         Art.Source = small;
         BigArt.Source = big;

@@ -51,7 +51,7 @@
             <StackPanel x:Name="CoverPanel" Grid.Row="1" Grid.RowSpan="2" Grid.Column="0" VerticalAlignment="Center"
                         HorizontalAlignment="Center" Spacing="22" Visibility="Collapsed" Padding="24,0,24,40">
                 <Border x:Name="BigCoverFrame" CornerRadius="14" Background="#30FFFFFF">
-                    <Image x:Name="BigCover" Stretch="UniformToFill" />
+                    <Image x:Name="BigCover" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
                 <StackPanel x:Name="BigTitles" Spacing="4" HorizontalAlignment="Center">
                     <TextBlock x:Name="BigTitle" FontSize="22" FontWeight="Bold" TextAlignment="Center"
@@ -87,7 +87,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <Border CornerRadius="8" Width="44" Height="44" Background="#30FFFFFF">
-                            <Image x:Name="SmallCover" Stretch="UniformToFill" />
+                            <Image x:Name="SmallCover" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
                             <TextBlock x:Name="SmallTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
