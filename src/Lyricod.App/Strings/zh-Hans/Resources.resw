@@ -135,6 +135,13 @@
   <data name="GlassEffectUnsupported" xml:space="preserve"><value>当前 Windows 版本不支持此效果，将改用透明效果。</value></data>
   <data name="LiquidBlur" xml:space="preserve"><value>模糊程度</value></data>
   <data name="LiquidRefraction" xml:space="preserve"><value>边缘折射</value></data>
+  <data name="GlassRate" xml:space="preserve"><value>刷新率</value></data>
+  <data name="GlassRateDetail" xml:space="preserve"><value>液态玻璃跟随歌词岛后方画面的频率。帧率越高，越能跟上游戏和视频的画面，也可能更耗电。画面静止时，液态玻璃会自动放慢。</value></data>
+  <data name="GlassRate15" xml:space="preserve"><value>15 fps</value></data>
+  <data name="GlassRate30" xml:space="preserve"><value>30 fps</value></data>
+  <data name="GlassRate60" xml:space="preserve"><value>60 fps</value></data>
+  <data name="GlassRate120" xml:space="preserve"><value>120 fps</value></data>
+  <data name="GlassRateEvery" xml:space="preserve"><value>每一帧</value></data>
   <data name="LiquidScreenshot" xml:space="preserve"><value>截图</value></data>
   <data name="LiquidScreenshotDetail" xml:space="preserve"><value>在较新的 Windows 11 版本上，截图中会直接显示歌词岛。较旧版本需点击右侧按钮，再在 10 秒内截图；此时玻璃背景会短暂停止更新。</value></data>
   <data name="LiquidScreenshotButton" xml:space="preserve"><value>在截图中显示</value></data>
@@ -257,7 +264,7 @@
   <data name="LyricsLaterBy" xml:space="preserve"><value>歌词延后 {0} 秒</value></data>
   <data name="MatchesTheSong" xml:space="preserve"><value>未调整</value></data>
   <data name="AnimationLabel" xml:space="preserve"><value>动画</value></data>
-  <data name="AnimationDetail" xml:space="preserve"><value>调整歌词岛音量条和 Lyricod Glass 液态玻璃效果的帧率。帧率越高通常越流畅，也可能更耗电。</value></data>
+  <data name="AnimationDetail" xml:space="preserve"><value>调整歌词岛音量条的帧率。帧率越高通常越流畅，也可能更耗电。</value></data>
   <data name="FrameRateLow" xml:space="preserve"><value>省电（15 fps）</value></data>
   <data name="FrameRateBalanced" xml:space="preserve"><value>均衡（30 fps）</value></data>
   <data name="FrameRateSmooth" xml:space="preserve"><value>流畅（60 fps）</value></data>
@@ -276,6 +283,9 @@
   <data name="AudioBarsDetail" xml:space="preserve"><value>使用当前播放器的音频信息驱动动画，不会录音或上传音频。</value></data>
   <data name="HideWhenPaused" xml:space="preserve"><value>暂停时隐藏</value></data>
   <data name="HideWhenPausedDetail" xml:space="preserve"><value>暂停片刻后，歌词岛会淡出；继续播放时重新出现。</value></data>
+  <data name="ForceOnTop" xml:space="preserve"><value>强制置顶</value></data>
+  <data name="IslandForceOnTopDetail" xml:space="preserve"><value>有些游戏会让自己的窗口始终位于最上层，从而盖住歌词岛。开启后，歌词岛也会显示在游戏上方。独占全屏的游戏无法被覆盖。</value></data>
+  <data name="DesktopForceOnTopDetail" xml:space="preserve"><value>有些游戏会让自己的窗口始终位于最上层，从而盖住桌面歌词。开启后，桌面歌词也会显示在游戏上方。独占全屏的游戏无法被覆盖。</value></data>
   <data name="StyleHeading" xml:space="preserve"><value>样式</value></data>
   <data name="IslandBehaviourHeading" xml:space="preserve"><value>位置与交互</value></data>
   <data name="IslandSize" xml:space="preserve"><value>大小</value></data>

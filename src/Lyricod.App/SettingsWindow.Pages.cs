@@ -60,6 +60,8 @@ public sealed partial class SettingsWindow
         var reset = new Button { Content = L.Get("ResetPosition") };
         reset.Click += (_, _) => { _settings.DesktopX = null; _settings.DesktopY = null; };
         Card(L.Get("PositionLabel"), L.Get("MoveDesktopDetail"), reset);
+        Card(L.Get("ForceOnTop"), L.Get("DesktopForceOnTopDetail"), Toggle(nameof(Settings.DesktopForceOnTop),
+            () => _settings.DesktopForceOnTop, v => _settings.DesktopForceOnTop = v));
 
         Heading(L.Get("AppearanceHeading"));
         Card(L.Get("TextSize"), null, TextSize());
@@ -139,6 +141,8 @@ public sealed partial class SettingsWindow
         SyncHoverDetail();
         Card(L.Get("HideWhenPaused"), L.Get("HideWhenPausedDetail"), Toggle(nameof(Settings.IslandHideWhenPaused),
             () => _settings.IslandHideWhenPaused, v => _settings.IslandHideWhenPaused = v));
+        Card(L.Get("ForceOnTop"), L.Get("IslandForceOnTopDetail"), Toggle(nameof(Settings.IslandForceOnTop),
+            () => _settings.IslandForceOnTop, v => _settings.IslandForceOnTop = v));
 
         Heading(L.Get("TextHeading"));
         Card(L.Get("LayoutLabel"), null, Layout(nameof(Settings.IslandSecondLine), () => _settings.IslandSecondLine, v => _settings.IslandSecondLine = v, rows: 1));
@@ -218,6 +222,17 @@ public sealed partial class SettingsWindow
         };
         Card(L.Get("LiquidBlur"), null, liquidBlur);
         Card(L.Get("LiquidRefraction"), null, refraction);
+        // Not offered where Windows can't pace the capture: every frame comes there whatever is chosen.
+        ContentControl? rate = null;
+        if (LiquidGlass.CanLimitRate)
+        {
+            rate = new ContentControl
+            {
+                Content = Choice(nameof(Settings.GlassRate), () => _settings.GlassRate, v => _settings.GlassRate = v,
+                    (15, L.Get("GlassRate15")), (30, L.Get("GlassRate30")), (60, L.Get("GlassRate60")), (120, L.Get("GlassRate120")), (0, L.Get("GlassRateEvery"))),
+            };
+            Card(L.Get("GlassRate"), L.Get("GlassRateDetail"), rate);
+        }
         var screenshot = new ContentControl { Content = ScreenshotButton() };
         void SyncEffect()
         {
@@ -236,6 +251,7 @@ public sealed partial class SettingsWindow
             } + (supported ? "" : " " + L.Get("GlassEffectUnsupported"));
             liquidBlur.IsEnabled = refraction.IsEnabled = shine.IsEnabled = albumLight.IsEnabled = screenshot.IsEnabled =
                 effect == GlassEffect.Liquid && LiquidGlass.IsSupported;
+            if (rate != null) rate.IsEnabled = screenshot.IsEnabled;
         }
         Watch(nameof(Settings.GlassEffect), SyncEffect);
         SyncEffect();

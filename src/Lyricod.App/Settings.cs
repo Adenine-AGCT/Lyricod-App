@@ -113,6 +113,8 @@ public sealed class Settings : INotifyPropertyChanged
 
     // General
     FrameRate _frameRate = FrameRate.Balanced;
+    int _glassRate = (int)FrameRate.Balanced;
+    bool _islandForceOnTop, _desktopForceOnTop;
     string _playerChoice = "auto";
     string _lastPlayerId = "", _lastPlayerPath = "";
     bool _openPlayerAtStart;
@@ -212,6 +214,7 @@ public sealed class Settings : INotifyPropertyChanged
             GlassShineStyle = fresh.GlassShineStyle;
             GlassShine = fresh.GlassShine;
             GlassAlbumLight = fresh.GlassAlbumLight;
+            GlassRate = fresh.GlassRate;
             StartGlassLook();
         });
     }
@@ -272,6 +275,14 @@ public sealed class Settings : INotifyPropertyChanged
     public WindowSpot? LyricsWindowSpot { get => _lyricsWindowSpot; set => Set(ref _lyricsWindowSpot, value); }
 
     public FrameRate FrameRate { get => _frameRate; set => Set(ref _frameRate, value); }
+    /// <summary>How often the liquid glass follows the screen, a second; 0 for every frame the display shows.</summary>
+    public int GlassRate { get => _glassRate; set => Set(ref _glassRate, value is 0 or 15 or 30 or 60 or 120 ? value : (int)FrameRate.Balanced); }
+    /// <summary>The rate asked of Windows: for every frame, one no display reaches.</summary>
+    [JsonIgnore] public int GlassFramesPerSecond => _glassRate > 0 ? _glassRate : 1000;
+    /// <summary>The island goes above the app in use's always-on-top windows too: a game that keeps its borderless window on top.</summary>
+    public bool IslandForceOnTop { get => _islandForceOnTop; set => Set(ref _islandForceOnTop, value); }
+    /// <summary>As <see cref="IslandForceOnTop"/>, for the desktop lyrics.</summary>
+    public bool DesktopForceOnTop { get => _desktopForceOnTop; set => Set(ref _desktopForceOnTop, value); }
     /// <summary>"auto" follows whichever player is playing; otherwise a player's app id to always follow.</summary>
     public string PlayerChoice { get => _playerChoice; set => Set(ref _playerChoice, value); }
     /// <summary>The app id of the player a song was last heard from, or "" before the first one.</summary>
@@ -333,6 +344,9 @@ public sealed class Settings : INotifyPropertyChanged
         {
             // Saved before the 3D effect had styles, or with one this version can't read: its glass is the bright one's.
             if (file?.ContainsKey(nameof(GlassTransparency)) == true) file.TryAdd(nameof(GlassShineStyle), nameof(ShineStyle.Bright));
+            // Saved before the liquid glass had its own rate: it followed Animation's, and starts from there.
+            if (file?[nameof(FrameRate)] is JsonValue animation && Enum.TryParse<FrameRate>(animation.ToString(), out var rate) && Enum.IsDefined(rate))
+                file.TryAdd(nameof(GlassRate), (int)rate);
             try
             {
                 var s = file.Deserialize<Settings>(Json);

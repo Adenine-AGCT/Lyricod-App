@@ -79,7 +79,7 @@ sealed class Overlay
             nint hwnd = overlay._hwnd;
             if (!Win32.IsWindowVisible(hwnd)) continue;
             if (Win32.IsIconic(hwnd) || !Win32.IsTopmost(hwnd)) { overlay.KeepOnTop(); continue; }
-            nint cover = Win32.CoveredBy(hwnd, LeftAbove, OwnProcess, inUse);
+            nint cover = overlay.Force ? Win32.CoveredBy(hwnd, LeftAbove, OwnProcess) : Win32.CoveredBy(hwnd, LeftAbove, OwnProcess, inUse);
             if (cover != 0) overlay.RaiseAbove(cover, inUse);
         }
     }
@@ -143,6 +143,10 @@ sealed class Overlay
     }
 
     public nint Handle => _hwnd;
+
+    /// <summary>Goes above the app in use's windows too (its menus and tooltips still stay above): for a game that keeps its
+    /// borderless window always on top, which would otherwise cover the overlay like any window of the app in use.</summary>
+    public bool Force { get; set; }
 
     /// <summary>A window came forward, Lyricod's own included: what's behind this one is about to change.</summary>
     public event Action? ForegroundChanged;

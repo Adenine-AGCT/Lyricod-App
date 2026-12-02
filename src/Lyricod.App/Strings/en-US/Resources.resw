@@ -135,6 +135,13 @@
   <data name="GlassEffectUnsupported" xml:space="preserve"><value>This Windows version doesn't support the selected effect. Clear will be used instead.</value></data>
   <data name="LiquidBlur" xml:space="preserve"><value>Blur</value></data>
   <data name="LiquidRefraction" xml:space="preserve"><value>Edge refraction</value></data>
+  <data name="GlassRate" xml:space="preserve"><value>Refresh rate</value></data>
+  <data name="GlassRateDetail" xml:space="preserve"><value>How often the liquid glass follows what's behind the island. Higher rates keep up better with games and videos but may use more power. While the screen is still, the glass slows down by itself.</value></data>
+  <data name="GlassRate15" xml:space="preserve"><value>15 fps</value></data>
+  <data name="GlassRate30" xml:space="preserve"><value>30 fps</value></data>
+  <data name="GlassRate60" xml:space="preserve"><value>60 fps</value></data>
+  <data name="GlassRate120" xml:space="preserve"><value>120 fps</value></data>
+  <data name="GlassRateEvery" xml:space="preserve"><value>Every frame</value></data>
   <data name="LiquidScreenshot" xml:space="preserve"><value>Screenshots</value></data>
   <data name="LiquidScreenshotDetail" xml:space="preserve"><value>On newer Windows 11 builds the island already appears in screenshots. On older builds, click the button, then take your screenshot within 10 seconds; the glass background briefly pauses.</value></data>
   <data name="LiquidScreenshotButton" xml:space="preserve"><value>Show in screenshots</value></data>
@@ -257,7 +264,7 @@
   <data name="LyricsLaterBy" xml:space="preserve"><value>Lyrics {0} s later</value></data>
   <data name="MatchesTheSong" xml:space="preserve"><value>No adjustment</value></data>
   <data name="AnimationLabel" xml:space="preserve"><value>Animation</value></data>
-  <data name="AnimationDetail" xml:space="preserve"><value>Sets the frame rate of the island's audio bars and of Lyricod Glass's liquid effect. Higher rates are usually smoother but may use more power.</value></data>
+  <data name="AnimationDetail" xml:space="preserve"><value>Sets the frame rate of the island's audio bars. Higher rates are usually smoother but may use more power.</value></data>
   <data name="FrameRateLow" xml:space="preserve"><value>Battery saver (15 fps)</value></data>
   <data name="FrameRateBalanced" xml:space="preserve"><value>Balanced (30 fps)</value></data>
   <data name="FrameRateSmooth" xml:space="preserve"><value>Smooth (60 fps)</value></data>
@@ -276,6 +283,9 @@
   <data name="AudioBarsDetail" xml:space="preserve"><value>Uses audio information from the current player for animation. No audio is recorded or uploaded.</value></data>
   <data name="HideWhenPaused" xml:space="preserve"><value>Hide when paused</value></data>
   <data name="HideWhenPausedDetail" xml:space="preserve"><value>The island fades out shortly after playback pauses and comes back when it resumes.</value></data>
+  <data name="ForceOnTop" xml:space="preserve"><value>Force always on top</value></data>
+  <data name="IslandForceOnTopDetail" xml:space="preserve"><value>Some games keep their own window above everything, which covers the island. With this on, the island goes above the game too. A game in exclusive full screen can't be covered.</value></data>
+  <data name="DesktopForceOnTopDetail" xml:space="preserve"><value>Some games keep their own window above everything, which covers the desktop lyrics. With this on, the lyrics go above the game too. A game in exclusive full screen can't be covered.</value></data>
   <data name="StyleHeading" xml:space="preserve"><value>Style</value></data>
   <data name="IslandBehaviourHeading" xml:space="preserve"><value>Position and behaviour</value></data>
   <data name="IslandSize" xml:space="preserve"><value>Size</value></data>

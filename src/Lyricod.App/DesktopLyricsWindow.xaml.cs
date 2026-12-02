@@ -66,7 +66,7 @@ public sealed partial class DesktopLyricsWindow : Window
         _settings = settings;
         // A borderless, always-on-top, fully transparent window that never takes focus
         // and stays out of Alt-Tab.
-        _overlay = new Overlay(this);
+        _overlay = new Overlay(this) { Force = settings.DesktopForceOnTop };
         _hwnd = _overlay.Handle;
         // Clicks reach whatever is underneath, except on the move handle (see CheckPointer).
         _overlay.SetClickThrough(true);
@@ -373,6 +373,9 @@ public sealed partial class DesktopLyricsWindow : Window
                 break;
             case nameof(Settings.ShowDesktopLyrics):
                 Render();
+                break;
+            case nameof(Settings.DesktopForceOnTop):
+                _overlay.Force = _settings.DesktopForceOnTop;
                 break;
             case nameof(Settings.DesktopY) when _settings.DesktopX == null && _settings.DesktopY == null:
                 // "Reset to bottom centre" in Settings.

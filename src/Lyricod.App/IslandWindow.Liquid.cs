@@ -74,7 +74,7 @@ public sealed partial class IslandWindow
                             }
                             catch (Exception) { StopLiquid(); }
                         });
-                    created.FramesPerSecond = (int)_settings.FrameRate;
+                    created.FramesPerSecond = _settings.GlassFramesPerSecond;
                     _liquid = created;
                     ElementCompositionPreview.SetElementChildVisual(LiquidHost, _liquid.Visual);
                 }

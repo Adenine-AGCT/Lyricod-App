@@ -220,7 +220,8 @@ sealed partial class LiquidGlass
             if (Unchanged(_screen, _look, out bool moved))
             {
                 _same++;
-                if (RateLimited && !_resting && ++_still >= FramesPerSecond / 3)
+                // A third of a second of frames; at a rate above the display's they come no faster than it shows them.
+                if (RateLimited && !_resting && ++_still >= Math.Min(FramesPerSecond, 60) / 3)
                     _resting = LimitRate(_session!, StillFramesPerSecond);
                 return;
             }
@@ -396,6 +397,9 @@ sealed partial class LiquidGlass
     /// screen that changes all the time (a video, a game) costs only that much. Newer than the SDK,
     /// like the border (24H2).
     /// </summary>
+    /// <summary>Windows can pace the capture (see <see cref="LimitRate"/>): before 24H2 every frame comes whatever is asked.</summary>
+    public static bool CanLimitRate => Environment.OSVersion.Version.Build >= 26100;
+
     static unsafe bool LimitRate(GraphicsCaptureSession session, int perSecond)
     {
         if (perSecond <= 0) return false;

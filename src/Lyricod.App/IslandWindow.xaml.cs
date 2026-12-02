@@ -101,7 +101,7 @@ public sealed partial class IslandWindow : Window
         InitializeComponent();
         _model = model;
         _settings = settings;
-        _overlay = new Overlay(this);
+        _overlay = new Overlay(this) { Force = settings.IslandForceOnTop };
         _overlay.SetClickThrough(true);
         _sweep = new SweepPainter(Lyric, LyricSweep) { Effect = settings.IslandEffect };
         _secondSweep = new SweepPainter(SecondText, SecondSweep) { Effect = SecondEffect };
@@ -352,7 +352,12 @@ public sealed partial class IslandWindow : Window
                     break;
                 case nameof(Settings.IslandAudioBars) or nameof(Settings.FrameRate):
                     UpdateBars();
-                    if (_liquid != null) _liquid.FramesPerSecond = (int)_settings.FrameRate;
+                    break;
+                case nameof(Settings.GlassRate):
+                    if (_liquid != null) _liquid.FramesPerSecond = _settings.GlassFramesPerSecond;
+                    break;
+                case nameof(Settings.IslandForceOnTop):
+                    _overlay.Force = _settings.IslandForceOnTop;
                     break;
             }
         }
