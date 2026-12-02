@@ -15,9 +15,6 @@ namespace Lyricod;
 /// </summary>
 sealed partial class LiquidGlass
 {
-    /// <summary>The rate to ask for to get every frame: one no display reaches.</summary>
-    public const int EveryFrame = 1000;
-
     /// <summary>How often the glass follows the screen at most, in frames a second (Lyricod Glass's refresh rate).</summary>
     public int FramesPerSecond
     {
@@ -263,7 +260,7 @@ sealed partial class LiquidGlass
 
     internal string FrameDetail =>
         $"{_frames} frames, {_draws} drawn, {_same} unchanged ({(_unreadable ? "can't be read" : "read directly")})"
-        + $", {(!RateLimited ? "no rate limit" : !_resting && FramesPerSecond >= EveryFrame ? "every frame" : $"at most {(_resting ? StillFramesPerSecond : FramesPerSecond)} a second")}";
+        + $", {(!RateLimited ? "no rate limit" : !_resting && FramesPerSecond >= Settings.EveryFrame ? "every frame" : $"at most {(_resting ? StillFramesPerSecond : FramesPerSecond)} a second")}";
 
     /// <summary>
     /// Whether the screen behind the island is as it was when the glass last drew from it: the

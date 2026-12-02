@@ -277,7 +277,9 @@ public sealed class Settings : INotifyPropertyChanged
     public FrameRate FrameRate { get => _frameRate; set => Set(ref _frameRate, value); }
     /// <summary>How often the liquid glass follows the screen, a second; 0 for every frame the display shows.</summary>
     public int GlassRate { get => _glassRate; set => Set(ref _glassRate, value is 0 or 15 or 30 or 60 or 120 ? value : (int)FrameRate.Balanced); }
-    [JsonIgnore] public int GlassFramesPerSecond => _glassRate > 0 ? _glassRate : LiquidGlass.EveryFrame;
+    /// <summary>The rate to ask for to get every frame: one no display reaches.</summary>
+    public const int EveryFrame = 1000;
+    [JsonIgnore] public int GlassFramesPerSecond => _glassRate > 0 ? _glassRate : EveryFrame;
     /// <summary>The island goes above the app in use's always-on-top windows too: a game that keeps its borderless window on top.</summary>
     public bool IslandForceOnTop { get => _islandForceOnTop; set => Set(ref _islandForceOnTop, value); }
     /// <summary>As <see cref="IslandForceOnTop"/>, for the desktop lyrics.</summary>

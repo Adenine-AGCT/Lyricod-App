@@ -59,6 +59,49 @@ public class SettingsTests
     }
 
     [Fact]
+    public void TheGlassStartsAtTheRateAnimationGaveIt()
+    {
+        static int Rate(string json) => Lyricod.Settings.Read(json)!.GlassRate;
+        // Saved before the glass had a rate of its own: it followed Animation.
+        Assert.Equal(60, Rate("""{"FrameRate":"Smooth"}"""));
+        Assert.Equal(15, Rate("""{"FrameRate":"BatterySaver"}"""));
+        Assert.Equal(30, Rate("""{"FrameRate":"Balanced"}"""));
+        Assert.Equal(60, Rate("""{"FrameRate":60}"""));
+        // Nothing to go by: Animation's own default.
+        Assert.Equal(30, Rate("{}"));
+        Assert.Equal(30, Rate("""{"FrameRate":"Turbo"}"""));
+        Assert.Equal(30, new Lyricod.Settings().GlassRate);
+        // Its own once saved, whatever Animation is; every frame is 0.
+        Assert.Equal(120, Rate("""{"FrameRate":"BatterySaver","GlassRate":120}"""));
+        Assert.Equal(0, Rate("""{"FrameRate":"Smooth","GlassRate":0}"""));
+        // A rate that isn't offered, or can't be read, is the default: not Animation's a second time.
+        Assert.Equal(30, Rate("""{"FrameRate":"Smooth","GlassRate":240}"""));
+        Assert.Equal(30, Rate("""{"FrameRate":"Smooth","GlassRate":"Every"}"""));
+        // Animation still reads as it did.
+        Assert.Equal(Lyricod.FrameRate.Smooth, Lyricod.Settings.Read("""{"FrameRate":"Smooth"}""")!.FrameRate);
+    }
+
+    [Fact]
+    public void TheGlassRateAndForceOnTopRoundTrip()
+    {
+        var settings = new Lyricod.Settings();
+        Assert.False(settings.IslandForceOnTop);
+        Assert.False(settings.DesktopForceOnTop);
+        Assert.Equal(30, settings.GlassFramesPerSecond);
+        settings.GlassRate = 0;
+        settings.DesktopForceOnTop = true;
+        Assert.Equal(Lyricod.Settings.EveryFrame, settings.GlassFramesPerSecond);
+        var read = Lyricod.Settings.Read(JsonSerializer.Serialize(settings))!;
+        Assert.Equal(0, read.GlassRate);
+        // One overlay's switch isn't the other's.
+        Assert.True(read.DesktopForceOnTop);
+        Assert.False(read.IslandForceOnTop);
+        // Restoring the glass's defaults takes the rate back too.
+        settings.RestoreGlassDefaults();
+        Assert.Equal(30, settings.GlassRate);
+    }
+
+    [Fact]
     public void OtherPlayersAreLookedUpByDefault()
     {
         Assert.True(new Lyricod.Settings().LookUpOtherPlayers);
