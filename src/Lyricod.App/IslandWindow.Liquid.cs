@@ -33,7 +33,7 @@ public sealed partial class IslandWindow
         : !Glass || _settings.GlassEffect != GlassEffect.Liquid ? null
         : !LiquidGlass.IsSupported ? "not supported on this Windows"
         : _liquid == null && !_liquidFailed ? "off"
-        : _liquidRetries > 0 ? $"failed, trying again (try {_liquidRetries})" : "failed";
+        : _liquidRetry?.IsRunning == true ? $"failed, trying again (try {_liquidRetries})" : "failed";
 
     bool WantsLiquid => Glass && _settings.GlassEffect == GlassEffect.Liquid && LiquidGlass.IsSupported && !Movable;
 
@@ -42,8 +42,8 @@ public sealed partial class IslandWindow
     {
         try
         {
-            bool on = WantsLiquid && _shown && !(_hovered && _hoverAction == IslandHover.Hide) && _liquid?.Failed != true;
-            if (on)
+            bool wanted = WantsLiquid && _shown && !(_hovered && _hoverAction == IslandHover.Hide);
+            if (wanted && _liquid?.Failed != true)
             {
                 if (_liquid == null)
                 {
@@ -81,13 +81,9 @@ public sealed partial class IslandWindow
                 UpdateLiquid();
                 if (!_liquid.Failed) return true;
             }
-            if (_liquid is { Failed: true } failed)
-            {
-                _liquidFailed = true;
-                if ((failed.Ended || _liquidRetries > 0) && WantsLiquid) RetryLiquidLater();
-            }
+            if (_liquid is { Failed: true } failed && (failed.Ended || _liquidRetries > 0) && WantsLiquid) RetryLiquidLater();
             // Not wanted just now (the island hidden): off, whatever ended it before. Windows ends the capture whenever the display sleeps.
-            else if (!on) _liquidFailed = false;
+            _liquidFailed = wanted && _liquid is { Failed: true };
             StopLiquid();
             return false;
         }

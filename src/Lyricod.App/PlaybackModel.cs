@@ -37,15 +37,16 @@ public sealed partial class PlaybackModel
     /// <summary>The last thing that went wrong, for diagnostics and the debug state file.</summary>
     public string? LastError
     {
-        get;
+        get => _lastError?.Message;
         private set
         {
-            field = value;
-            _lastErrorAt = DateTime.UtcNow;
+            // Set off the UI thread too: the message and its time are read together.
+            _lastError = value == null ? null : new(value, DateTime.UtcNow);
             if (value != null) Log.Write(value);
         }
     }
-    DateTime _lastErrorAt;
+    volatile Fault? _lastError;
+    sealed record Fault(string Message, DateTime At);
     /// <summary>This song's own offset, on top of the global one.</summary>
     public double SongOffset { get; private set; }
     /// <summary>The cover art (encoded image bytes), once the player hands it over.</summary>

@@ -49,17 +49,19 @@ public sealed partial class PlaybackModel
     /// <summary>The liquid glass's capture status, for diagnostics and the debug state file; null when it isn't the island's look.</summary>
     internal static Func<string?>? GlassStatus;
 
-    public string DiagnosticsText => Diagnostics.Text(
+    public string DiagnosticsText => DiagnosticsWith(_lastError);
+
+    string DiagnosticsWith(Fault? error) => Diagnostics.Text(
         UpdateChecker.TestBuild is { } build ? $"{UpdateChecker.Version} (test build {build})" : UpdateChecker.Version,
         $"Windows {Environment.OSVersion.Version}",
         System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant(),
         PlayerName, NowPlaying?.AppId, IsPlaying, Track, Lyrics, IsSearching, LyricsPinned,
-        SongOffset, _settings.Offset, LastError, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        SongOffset, _settings.Offset, error?.Message, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
         NowPlaying?.HasTimeline, ArtworkSize, Fonts.DiagnosticsText, UpdateChecker.Kind, IsMusicPlayer, BestMatchScore, AutomaticLookupAllowed,
         Artwork?.Length, Artwork == null ? null : _artworkWhole, GlassStatus?.Invoke(),
         [.. new[] { (_settings.RomajiByWord, "romaji by word"), (_settings.SmoothSweep, "smooth sweep") }.Where(e => e.Item1).Select(e => e.Item2)],
         Search.IsBrowser, Track is { } playing && Search.NoVocals(playing), Track is { } track ? _overrides[track].Lyrics : null,
-        LastError == null ? null : DateTime.UtcNow - _lastErrorAt);
+        error == null ? null : DateTime.UtcNow - error.At);
 
     void WriteDebugState(double position)
     {
