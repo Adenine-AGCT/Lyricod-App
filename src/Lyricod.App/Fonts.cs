@@ -42,7 +42,9 @@ static class Fonts
     {
         MiSans => $"MiSans (downloaded, {(_hash == MiSansArchive.KnownHash ? "hash ok" : "hash differs")})",
         WenKai => "LXGW WenKai Lite (downloaded)",
-        _ => _choice == "" || IsDownloadable(_choice) ? "Microsoft YaHei (default)" : _choice,
+        // A downloadable font that's chosen and isn't in use looks just like the default.
+        _ when IsDownloadable(_choice) => $"Microsoft YaHei (default; {(_choice == WenKai ? "LXGW WenKai Lite" : _choice)} is chosen but {(IsDownloaded(_choice) ? "didn't load" : "isn't downloaded")})",
+        _ => _choice == "" ? "Microsoft YaHei (default)" : _choice,
     };
 
     /// <summary>The chosen font, or null for the default (Microsoft YaHei for lyrics, Windows' own font elsewhere).</summary>

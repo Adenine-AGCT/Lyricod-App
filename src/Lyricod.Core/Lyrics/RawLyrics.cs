@@ -52,6 +52,7 @@ public sealed class RawLyrics
         if (l == null) return null;
         if (!string.IsNullOrEmpty(Romanization)) LyricParser.AttachPronunciation(Romanization, l);
         l.Ref = SongRef;
+        l.MatchScore = MatchScore;
         l.TranslationRef = TranslationRef;
         // Some uploads are only credits ("作词: 无"); that's not lyrics.
         return l.Lines.Any(x => !x.IsCredit) ? l : null;

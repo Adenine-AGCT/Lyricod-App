@@ -50,6 +50,7 @@ public sealed partial class LyricsProvider
             && cachedRaw.Parse() is { } cached) // cached junk (e.g. credits only) is fetched again
         {
             search.Observe(cachedRaw.MatchScore);
+            cached.Saved = true;
             if (!search.AutomaticLookupAllowed || pinned != null || !NeedsWordCheck(cachedRaw, cached) || !WordCheckDue(file)) return cached;
             onCached?.Invoke(cached);
             ct.ThrowIfCancellationRequested();

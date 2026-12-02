@@ -58,6 +58,9 @@ public sealed partial class PlaybackModel
 
     public void ClearSavedLyrics() => _provider.ClearAll();
 
+    /// <summary>A lookup for what's playing: the player's kind, and whether lyrics are looked up for it.</summary>
+    LyricsSearch Search => new(IsMusicPlayer, _settings.LookUpOtherPlayers, MusicPlayers.OwnSource(NowPlaying?.AppId), PlayerApp.IsBrowser(NowPlaying?.AppId ?? ""));
+
     void LoadLyrics(Track track, bool ignoreCache)
     {
         _loading?.Cancel();
@@ -66,7 +69,7 @@ public sealed partial class PlaybackModel
         Lyrics = null;
         CurrentIndex = null;
         BestMatchScore = null;
-        var search = new LyricsSearch(IsMusicPlayer, _settings.LookUpOtherPlayers, MusicPlayers.OwnSource(NowPlaying?.AppId), PlayerApp.IsBrowser(NowPlaying?.AppId ?? ""));
+        var search = Search;
         var pinned = _overrides[track].Lyrics;
         IsSearching = search.AutomaticLookupAllowed || pinned != null;
         Changed?.Invoke(Change.Lyrics | Change.Line);
@@ -132,7 +135,8 @@ public sealed partial class PlaybackModel
                 Id = i, // ids are row indices
                 Pronunciation = l.Pronunciation is { Language: { } lang } p && languages.Contains(lang) ? p : null,
             }).ToList();
-        Lyrics = lines.Count == 0 ? null : new Lyrics(lines, all.Source, all.IsSynced) { Ref = all.Ref, TranslationRef = all.TranslationRef };
+        Lyrics = lines.Count == 0 ? null : new Lyrics(lines, all.Source, all.IsSynced)
+            { Ref = all.Ref, TranslationRef = all.TranslationRef, MatchScore = all.MatchScore, Saved = all.Saved };
         CurrentIndex = null;
         Changed?.Invoke(Change.Lyrics);
         Tick();

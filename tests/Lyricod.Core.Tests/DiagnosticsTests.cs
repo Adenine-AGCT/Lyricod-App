@@ -4,30 +4,65 @@ namespace Lyricod.Core.Tests;
 
 public class DiagnosticsTests
 {
+    static readonly Track Song = new() { Title = "Song", Artist = "Artist" };
+
     [Fact]
-    public void ReportsBlockedAutomaticLookup()
+    public void SaysWhatKindOfAppIsPlaying()
     {
-        string text = Diagnostics.Text("dev", "Windows", "x64", null, null, false, null, null, false, false, 0, 0,
-            automaticLookupAllowed: false);
-        Assert.Contains("Automatic lyric lookup: blocked\n", text);
+        string Player(bool music, bool browser, bool lookup = true) => Diagnostics.Text("dev", "Windows", "x64", "App", "app.exe", true, null, null, false, false, 0, 0,
+            musicPlayer: music, browser: browser, automaticLookupAllowed: lookup).Split("\n\n")[1];
+        Assert.Equal("Player: App (app.exe), music player, playing", Player(true, false));
+        Assert.Equal("Player: App (app.exe), browser, playing", Player(false, true));
+        Assert.Equal("Player: App (app.exe), other app, playing", Player(false, false));
+        // Looking lyrics up for other apps is a setting: off, nothing is searched for them.
+        Assert.Equal("Player: App (app.exe), browser, playing, lyric lookup off", Player(false, true, lookup: false));
+        // Nothing playing: nothing about a player.
+        Assert.Equal("Lyricod dev on Windows, x64\n\nTiming: all songs +0.00 s", Diagnostics.Text("dev", "Windows", "x64", null, null, false, null, null, false, false, 0, 0,
+            musicPlayer: false, browser: false, automaticLookupAllowed: false));
     }
 
     [Fact]
-    public void ReportsRecognitionAndAnInvariantScore()
+    public void SaysWhyThereAreNoLyrics()
+    {
+        string None(bool pinned = false, bool searching = false, bool music = false, bool lookup = true, double? best = null, bool noVocals = false, LyricsRef? picked = null) =>
+            Diagnostics.Text("dev", "Windows", "x64", "App", "app.exe", true, Song, null, searching, pinned, 0, 0,
+                musicPlayer: music, automaticLookupAllowed: lookup, bestMatchScore: best, noVocals: noVocals, picked: picked).Split("\n").First(l => l.StartsWith("Lyrics:"));
+        Assert.Equal("Lyrics: searching", None(searching: true));
+        Assert.Equal("Lyrics: none (nothing found)", None());
+        Assert.Equal("Lyrics: none (no result good enough: best 4.5, needs 5.5 and a matching title)", None(best: 4.5));
+        // A music player's results pass each source's own bar, not this one.
+        Assert.Equal("Lyrics: none (no result good enough: best 3)", None(music: true, best: 3));
+        Assert.Equal("Lyrics: none (lookup is off for this app)", None(lookup: false, best: 8));
+        Assert.Equal("Lyrics: none (the video says it has no vocals, so none were looked up)", None(noVocals: true, lookup: false));
+        Assert.Equal("Lyrics: none (the one picked by hand didn't load: netease:7)", None(pinned: true, noVocals: true, picked: LyricsRef.Netease(7)));
+        Assert.Equal("Lyrics: none (the one picked by hand didn't load)", None(pinned: true));
+    }
+
+    [Fact]
+    public void GivesTheShownLyricsOwnScoreInvariantly()
     {
         var old = CultureInfo.CurrentCulture;
         try
         {
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
-            string text = Diagnostics.Text("dev", "Windows", "x64", null, null, false, null, null, false, false, 0, 0,
-                musicPlayer: false, treatedAsSong: false, bestMatchScore: 4.5);
-            Assert.Contains("\n\nMusic player: no\n\nTreated as a song: no\n\nBest match score: 4.5\nTiming:", text);
-            string pinned = Diagnostics.Text("dev", "Windows", "x64", null, null, false, null, null, false, true, 0, 0,
-                musicPlayer: false, treatedAsSong: true);
-            Assert.Contains("Treated as a song: yes\n\nBest match score: unverified\n", pinned);
+            var lyrics = new Lyrics([new LyricLine { Text = "a" }], "NetEase") { Ref = LyricsRef.Netease(7), MatchScore = 7.25, Saved = true };
+            // The lookup's best is another result's: it isn't what's showing.
+            string text = Diagnostics.Text("dev", "Windows", "x64", null, null, false, Song, lyrics, false, false, 0, 0, bestMatchScore: 9);
+            Assert.Contains("Lyrics: NetEase, line by line, 1 line (netease:7), match 7.25, saved copy\n", text);
+            Assert.DoesNotContain("9", text);
+            Assert.Contains("(no result good enough: best 4.5,", Diagnostics.Text("dev", "Windows", "x64", null, null, false, Song, null, false, false, 0, 0, musicPlayer: false, bestMatchScore: 4.5));
         }
         finally { CultureInfo.CurrentCulture = old; }
     }
+
+    [Theory]
+    [InlineData(20, "Last error (just now): x")]
+    [InlineData(60 * 59, "Last error (59 min ago): x")]
+    [InlineData(3600 * 2 + 5, "Last error (2 h ago): x")]
+    [InlineData(3600 * 47, "Last error (47 h ago): x")]
+    [InlineData(86400 * 3, "Last error (3 d ago): x")]
+    public void SaysHowOldTheLastErrorIs(int seconds, string line) =>
+        Assert.EndsWith(line, Diagnostics.Text("dev", "Windows", "x64", null, null, false, null, null, false, false, 0, 0, "x", lastErrorAge: TimeSpan.FromSeconds(seconds)));
 
     [Fact]
     public void SongAndLyricsDetailsStayEnglish()
@@ -61,31 +96,28 @@ public class DiagnosticsTests
     {
         var track = new Track { Title = "啄木鳥", Artist = "ヨルシカ", Duration = 216 };
         var lyrics = new Lyrics([new LyricLine { Text = "a", Words = [new LyricWord(0, 1, "a")] }], "QQ音乐")
-        { Ref = new LyricsRef(LyricsSource.Qq, "000E1FVU0aq6GB") };
-        string text = Diagnostics.Text("0.5.7 (0)", "Windows 10.0.26300.0", "x64", "NetEase Cloud Music", "cloudmusic.exe", true,
+        { Ref = new LyricsRef(LyricsSource.Qq, "000E1FVU0aq6GB"), MatchScore = 8.5 };
+        string text = Diagnostics.Text("0.5.7", "Windows 10.0.26300.0", "x64", "NetEase Cloud Music", "cloudmusic.exe", true,
             track, lyrics, false, false, 0, 0, "Player unavailable", playerTimeline: true, cover: (800, 800),
-            font: "MiSans (downloaded, hash ok)", installKind: InstallKind.Portable, musicPlayer: true, treatedAsSong: true,
-            bestMatchScore: 8.5, automaticLookupAllowed: true, coverBytes: 38_912, coverWhole: true, glass: "global exclusion fallback");
+            font: "MiSans (downloaded, hash ok)", installKind: InstallKind.Portable, musicPlayer: true,
+            bestMatchScore: 8.5, automaticLookupAllowed: true, coverBytes: 38_912, coverWhole: true, glass: "global exclusion fallback",
+            browser: false, lastErrorAge: TimeSpan.FromHours(2.5));
         Assert.Equal("""
-            Lyricod 0.5.7 (0) on Windows 10.0.26300.0, x64
+            Lyricod 0.5.7 on Windows 10.0.26300.0, x64
             Install: portable
             Font: MiSans (downloaded, hash ok)
             Glass capture: global exclusion fallback
 
-            Player: NetEase Cloud Music (cloudmusic.exe), playing, position from the player
-            Music player: yes
-            Automatic lyric lookup: allowed
+            Player: NetEase Cloud Music (cloudmusic.exe), music player, playing, position from the player
 
             Song: 啄木鳥 — ヨルシカ (3:36)
-            Treated as a song: yes
             Cover: 800×800 px, 38 KB, whole
 
-            Lyrics: QQ Music, word by word, 1 line (qq:000E1FVU0aq6GB)
+            Lyrics: QQ Music, word by word, 1 line (qq:000E1FVU0aq6GB), match 8.5
             Picked by hand: no
-            Best match score: 8.5
             Timing: this song +0.00 s, all songs +0.00 s
 
-            Last error: Player unavailable
+            Last error (2 h ago): Player unavailable
             """.Replace("\r\n", "\n"), text);
     }
 

@@ -41,9 +41,11 @@ public sealed partial class PlaybackModel
         private set
         {
             field = value;
+            _lastErrorAt = DateTime.UtcNow;
             if (value != null) Log.Write(value);
         }
     }
+    DateTime _lastErrorAt;
     /// <summary>This song's own offset, on top of the global one.</summary>
     public double SongOffset { get; private set; }
     /// <summary>The cover art (encoded image bytes), once the player hands it over.</summary>

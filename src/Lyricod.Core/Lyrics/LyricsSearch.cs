@@ -32,8 +32,10 @@ public sealed class LyricsSearch(bool isMusicPlayer, bool lookUpOtherPlayers = t
     /// The songs to search for, in turn: a browser's video read up to three ways (<see cref="VideoTitle.Read"/>),
     /// and none for a video that says it has no vocals; anything else as <see cref="Prepare"/> leaves it.
     /// </summary>
-    public List<Track> Readings(Track track) => !IsBrowser ? [Prepare(track)]
-        : TrackMatcher.Versions(track.Title).Contains("novocals") ? [] : Video(track);
+    public List<Track> Readings(Track track) => !IsBrowser ? [Prepare(track)] : NoVocals(track) ? [] : Video(track);
+
+    /// <summary>A browser's video that says it has no vocals: nothing is looked up for it.</summary>
+    public bool NoVocals(Track track) => IsBrowser && TrackMatcher.Versions(track.Title).Contains("novocals");
 
     static List<Track> Video(Track track) => [.. VideoTitle.Read(track.Title, track.Artist).Select(r => track with
         {

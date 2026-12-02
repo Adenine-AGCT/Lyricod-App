@@ -46,19 +46,20 @@ public sealed partial class PlaybackModel
 
     /// <summary>Debug: LYRICOD_STATE_FILE=path writes the playhead and line for checks from outside.</summary>
     static readonly string? DebugStatePath = Environment.GetEnvironmentVariable("LYRICOD_STATE_FILE");
-    /// <summary>The liquid glass's capture status, for diagnostics and the debug state file.</summary>
-    internal static Func<string>? GlassStatus;
+    /// <summary>The liquid glass's capture status, for diagnostics and the debug state file; null when it isn't the island's look.</summary>
+    internal static Func<string?>? GlassStatus;
 
     public string DiagnosticsText => Diagnostics.Text(
-        UpdateChecker.TestBuild is { } build ? $"{UpdateChecker.Version} (test build {build})"
-            : $"{UpdateChecker.Version} ({typeof(App).Assembly.GetName().Version?.Revision ?? 0})",
+        UpdateChecker.TestBuild is { } build ? $"{UpdateChecker.Version} (test build {build})" : UpdateChecker.Version,
         $"Windows {Environment.OSVersion.Version}",
         System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant(),
         PlayerName, NowPlaying?.AppId, IsPlaying, Track, Lyrics, IsSearching, LyricsPinned,
         SongOffset, _settings.Offset, LastError, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-        NowPlaying?.HasTimeline, ArtworkSize, Fonts.DiagnosticsText, UpdateChecker.Kind, IsMusicPlayer, IsSong, BestMatchScore, AutomaticLookupAllowed,
+        NowPlaying?.HasTimeline, ArtworkSize, Fonts.DiagnosticsText, UpdateChecker.Kind, IsMusicPlayer, BestMatchScore, AutomaticLookupAllowed,
         Artwork?.Length, Artwork == null ? null : _artworkWhole, GlassStatus?.Invoke(),
-        [.. new[] { (_settings.RomajiByWord, "romaji by word"), (_settings.SmoothSweep, "smooth sweep") }.Where(e => e.Item1).Select(e => e.Item2)]);
+        [.. new[] { (_settings.RomajiByWord, "romaji by word"), (_settings.SmoothSweep, "smooth sweep") }.Where(e => e.Item1).Select(e => e.Item2)],
+        Search.IsBrowser, Track is { } playing && Search.NoVocals(playing), Track is { } track ? _overrides[track].Lyrics : null,
+        LastError == null ? null : DateTime.UtcNow - _lastErrorAt);
 
     void WriteDebugState(double position)
     {
@@ -77,7 +78,7 @@ public sealed partial class PlaybackModel
                 musicPlayer = IsMusicPlayer, song = IsSong, bestMatchScore = BestMatchScore,
                 automaticLookupAllowed = AutomaticLookupAllowed,
                 artwork = Artwork == null ? null : $"{Artwork.Length} bytes, {(_artworkWhole ? "whole" : "cut short")}",
-                glass = GlassStatus?.Invoke(),
+                glass = GlassStatus?.Invoke() ?? "inactive",
             }));
         }
         catch (IOException) { }

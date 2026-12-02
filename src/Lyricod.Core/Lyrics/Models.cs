@@ -56,6 +56,10 @@ public sealed class Lyrics
     public string Source { get; set; }
     public bool IsSynced { get; set; }
     public LyricsRef? Ref { get; set; }
+    /// <summary>How well the song matched what was playing (see <c>TrackMatcher.Score</c>); null for one picked by hand.</summary>
+    public double? MatchScore { get; set; }
+    /// <summary>Read from the saved copy, so accepted when it was saved, not by this lookup.</summary>
+    public bool Saved { get; set; }
     /// <summary>Where the translation came from when another song did: the player's own platform's, laid over the other's word-by-word lines (see <c>LyricsProvider.WordTimed</c>).</summary>
     public LyricsRef? TranslationRef { get; set; }
 

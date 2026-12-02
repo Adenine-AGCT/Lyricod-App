@@ -22,11 +22,18 @@ public sealed partial class IslandWindow
     DispatcherQueueTimer? _liquidRetry;
     /// <summary>Tries since the capture ended; back to 0 once the glass runs again.</summary>
     int _liquidRetries;
+    /// <summary>The glass failed and hasn't run since: it's stopped then, which would otherwise read as never started.</summary>
+    bool _liquidFailed;
 
-    internal string LiquidCaptureStatus => _liquid == null ? "inactive" : _liquid.Failed ? "failed"
-        : (_liquid.SessionExclusion ? $"session-only exclusion, island stays in recordings ({_liquid.ExclusionDetail})"
+    /// <summary>For diagnostics; null when liquid glass isn't the island's look.</summary>
+    internal string? LiquidCaptureStatus => _liquid is { Failed: false }
+        ? (_liquid.SessionExclusion ? $"session-only exclusion, island stays in recordings ({_liquid.ExclusionDetail})"
             : _liquid.Frozen ? "global exclusion fallback, frozen for a screenshot" : "global exclusion fallback")
-        + "; " + _liquid.FrameDetail;
+        + "; " + _liquid.FrameDetail
+        : !Glass || _settings.GlassEffect != GlassEffect.Liquid ? null
+        : !LiquidGlass.IsSupported ? "not supported on this Windows"
+        : _liquid == null && !_liquidFailed ? "off"
+        : _liquidRetries > 0 ? $"failed, trying again (try {_liquidRetries})" : "failed";
 
     bool WantsLiquid => Glass && _settings.GlassEffect == GlassEffect.Liquid && LiquidGlass.IsSupported && !Movable;
 
@@ -59,7 +66,7 @@ public sealed partial class IslandWindow
                                     try
                                     {
                                         if (_closed || !ReferenceEquals(_liquid, created)) return;
-                                        if (created.Settled) _liquidRetries = 0;
+                                        if (created.Settled) { _liquidRetries = 0; _liquidFailed = false; }
                                         ApplyTheme();
                                     }
                                     catch (Exception) { StopLiquid(); }
@@ -74,12 +81,17 @@ public sealed partial class IslandWindow
                 UpdateLiquid();
                 if (!_liquid.Failed) return true;
             }
-            if (_liquid is { Failed: true } failed && (failed.Ended || _liquidRetries > 0) && WantsLiquid) RetryLiquidLater();
+            if (_liquid is { Failed: true } failed)
+            {
+                _liquidFailed = true;
+                if ((failed.Ended || _liquidRetries > 0) && WantsLiquid) RetryLiquidLater();
+            }
             StopLiquid();
             return false;
         }
         catch (Exception)
         {
+            _liquidFailed = true;
             StopLiquid();
             return false;
         }

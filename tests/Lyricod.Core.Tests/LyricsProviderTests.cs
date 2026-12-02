@@ -171,8 +171,11 @@ public class LyricsProviderTests
         var track = Track();
         fixture.Seed(track, 6, true);
         var search = new LyricsSearch(false);
-        Assert.NotNull(await fixture.Provider.GetLyrics(track, search: search, ct: TestContext.Current.CancellationToken));
+        var saved = await fixture.Provider.GetLyrics(track, search: search, ct: TestContext.Current.CancellationToken);
         Assert.Equal(6, search.BestScore);
+        // Diagnostics say so: it passed when it was saved, and carries the score it was saved with.
+        Assert.True(saved!.Saved);
+        Assert.Equal(6, saved.MatchScore);
     }
 
     [Theory]
@@ -227,6 +230,8 @@ public class LyricsProviderTests
         var result = await fixture.Provider.GetLyrics(track, search: search, ct: TestContext.Current.CancellationToken);
         Assert.NotNull(result);
         Assert.Equal(8.5, search.BestScore);
+        Assert.False(result.Saved);
+        Assert.Equal(8.5, result.MatchScore);
         var raw = JsonSerializer.Deserialize<RawLyrics>(File.ReadAllText(file))!;
         Assert.Equal(8.5, raw.MatchScore);
         Assert.True(raw.TitleMatched);
@@ -649,6 +654,9 @@ public class LyricsProviderTests
         // Choose lyrics still has its readings to score against, and a pick is shown.
         Assert.NotEmpty(Browser().Songs(video));
         Assert.Empty(Browser().Readings(video));
+        Assert.True(Browser().NoVocals(video));
+        // A music player's title is the song's own.
+        Assert.False(new LyricsSearch(true).NoVocals(video));
     }
 
     [Fact]
