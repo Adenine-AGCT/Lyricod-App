@@ -97,18 +97,21 @@ public class MiletTests
             < LyricsSearch.ConfidentScore);
     }
 
-    // Publicly reported video titles, checked 2026-12-01, with the source video IDs.
-    // Title language may vary by viewer or change over time. These are offline snapshots
-    // from indexed video listings and published references, not live oEmbed responses.
+    // Real videos, with their IDs. A title can differ by region and change over time: where two
+    // rows share an ID, the second is what YouTube's oEmbed gave on 2026-12-01 and the first is
+    // the title as listed elsewhere. The others are the same in both.
     const string OfficialChannel = "milet Official YouTube Channel";
 
     [Theory]
     [InlineData("AIMjbleH394", "milet「us」MUSIC VIDEO（日本テレビ系水曜ドラマ『偽装不倫』主題歌）", "us")]
     [InlineData("pHLC_uhnrxk", "milet「inside you」MUSIC VIDEO", "inside you")]
+    [InlineData("pHLC_uhnrxk", "milet「inside you」MUSIC VIDEO（先行配信中！竹内結子主演・フジテレビ系ドラマ『スキャンダル専門弁護士 QUEEN』OPテーマ）", "inside you")]
     [InlineData("27NCxSQLm3s", "milet 'hanare banare' Music Video", "hanare banare")]
+    [InlineData("27NCxSQLm3s", "milet「hanare banare」Music Video", "hanare banare")]
     [InlineData("LHoAF3vL8cI", "milet「Hurricane」Lyric Video", "Hurricane")]
     [InlineData("r105CzDvoo0", "milet「Anytime Anywhere」MUSIC VIDEO (TVアニメ『葬送のフリーレン』エンディングテーマ)", "Anytime Anywhere")]
     [InlineData("_Sj2hunOGow", "milet「hanataba」MUSIC VIDEO(TV Drama Series「ANTI HERO」theme song)", "hanataba")]
+    [InlineData("_Sj2hunOGow", "milet「hanataba」MUSIC VIDEO(TBS系 日曜劇場「アンチヒーロー」主題歌)", "hanataba")]
     public void OfficialVideoTitlesIdentifyTheSong(string videoId, string raw, string title)
     {
         var read = VideoTitle.Read(raw, OfficialChannel)[0];
@@ -122,8 +125,13 @@ public class MiletTests
     {
         // https://www.youtube.com/watch?v=byrwH1QWx6Q
         // https://www.sonymusic.co.jp/artist/milet_music/info/584616
-        // Sony names the video 海原 Music Video -Live Recording ver.-.
-        // The romanized video title below is synthetic; its exact localized spelling is unverified.
+        // The video's own title, as YouTube's oEmbed gave it on 2026-12-01 (Sony names it the same).
+        var real = VideoTitle.Read("milet「海原」Music Video -Live Recording ver.-", OfficialChannel)[0];
+        Assert.Equal("海原", real.Title);
+        Assert.Equal(["milet"], real.Artists);
+        Assert.True(real.ArtistFromTitle);
+
+        // A romanized title, made up here to try a learned alias.
         const string raw = "milet \"unabara\" Live Music Video";
         var read = VideoTitle.Read(raw, OfficialChannel)[0];
         Assert.Equal("unabara", read.Title);
@@ -159,6 +167,16 @@ public class MiletTests
         Assert.True(TrackMatcher.TitleMatches(["おもかげ (produced by Vaundy)"], track));
         Assert.True(VideoTitle.Score(["おもかげ (produced by Vaundy)"], ["milet", "Aimer", "幾田りら"], 240, track)
             >= LyricsSearch.ConfidentScore);
+
+        // The title YouTube's oEmbed gave on 2026-12-01: the catalog's own names, and no alias to learn.
+        const string japanese = "milet×Aimer×幾田りら - おもかげ (produced by Vaundy) / THE FIRST TAKE";
+        var same = VideoTitle.Read(japanese, "THE FIRST TAKE")[0];
+        Assert.Equal("おもかげ (produced by Vaundy)", same.Title);
+        Assert.Equal(["milet", "Aimer", "幾田りら"], same.Artists);
+        Assert.True(same.ArtistFromTitle);
+        var found = T(same.Title) with { ArtistAliases = [.. same.Artists.Skip(1)], ArtistFromTitle = true, RawTitle = japanese };
+        Assert.True(VideoTitle.Score(["おもかげ (produced by Vaundy)"], ["milet", "Aimer", "幾田りら"], 240, found)
+            >= LyricsSearch.ConfidentScore);
     }
 
     [Theory]
@@ -166,11 +184,10 @@ public class MiletTests
     [InlineData("hanataba", 247)]
     public void AlbumDigestDoesNotIdentifyAnIndividualTrack(string title, double duration)
     {
-        // https://www.youtube.com/watch?v=1mdiFo7KbM4
+        // https://www.youtube.com/watch?v=1mdiFo7KbM4 (its title from YouTube's oEmbed, 2026-12-01)
         // https://www.sonymusic.co.jp/artist/milet_music/info/585391 (album track list)
-        // Synthetic title rendering and lengths based on the published album preview;
-        // do not treat these as exact video or recording metadata.
-        const string raw = "milet 4th ALBUM「Made of Glass」All Songs Digest";
+        // The lengths are the album tracks', far from the digest's own.
+        const string raw = "milet 4th Album「Made of Glass」All Songs Digest";
         Assert.All(VideoTitle.Read(raw, OfficialChannel), read =>
         {
             var track = T(read.Title) with
@@ -179,6 +196,8 @@ public class MiletTests
                 TitleAliases = [.. read.TitleAliases], ArtistFromTitle = read.ArtistFromTitle,
                 Duration = 317, RawTitle = raw,
             };
+            // The digest names none of its songs, and a lookup for a video needs the title to match.
+            Assert.False(TrackMatcher.TitleMatches([title], track));
             Assert.True(VideoTitle.Score([title], ["milet"], duration, track) < LyricsSearch.ConfidentScore);
         });
     }

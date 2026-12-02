@@ -88,11 +88,35 @@ public class CrowdLuTests
         Assert.True(VideoTitle.Score([offered], ["Crowd Lu"], 90, track) < LyricsSearch.ConfidentScore);
     }
 
+    // The official videos, on the label's channel, with their IDs: titles as YouTube's oEmbed gave them on 2026-12-01.
+    [Theory]
+    [InlineData("ybfWYpYhTQQ", "盧廣仲 Crowd Lu【魚仔 He-R】Official Music Video （花甲男孩轉大人主題曲）", "魚仔", "He-R", "鱼仔")]
+    [InlineData("bJ61ijAVT4w", "盧廣仲 Crowd Lu【我愛你 Muse】Official Music Video", "我愛你", "Muse", "我爱你")]
+    [InlineData("HQ_mU73VhEQ", "盧廣仲 Crowd Lu 【幾分之幾 You Complete Me】 Official Music Video （花甲大人轉男孩電影主題曲）", "幾分之幾", "You Complete Me", "几分之几")]
+    [InlineData("m78lJuzftcc", "盧廣仲 Crowd Lu 【刻在我心底的名字 Your Name Engraved Herein】 Official Music Video  （刻在你心底的名字電影主題曲）", "刻在我心底的名字", "Your Name Engraved Herein", "刻在我心底的名字")]
+    [InlineData("LGHVpnyqsO4", "盧廣仲 Crowd Lu【lost you twice】Official Video", "lost you twice", null, "LOST YOU TWICE")]
+    public void OfficialVideoTitlesIdentifyTheSong(string videoId, string raw, string title, string? alias, string offered)
+    {
+        var read = VideoTitle.Read(raw, "添翼音樂 TEAM EAR MUSIC")[0];
+        Assert.True(read.Title == title, $"https://www.youtube.com/watch?v={videoId}: {read.Title}");
+        if (alias != null) Assert.Contains(alias, read.TitleAliases);
+        Assert.Equal(["盧廣仲", "Crowd Lu"], read.Artists);
+        Assert.True(read.ArtistFromTitle);
+        var track = T(read.Title, read.Artists[0]) with
+        {
+            ArtistAliases = [.. read.Artists.Skip(1)], TitleAliases = [.. read.TitleAliases],
+            ArtistFromTitle = read.ArtistFromTitle, RawTitle = raw,
+        };
+        Assert.True(TrackMatcher.TitleMatches([offered], track));
+        Assert.True(VideoTitle.Score([offered], ["卢广仲"], 236, track) >= LyricsSearch.ConfidentScore);
+    }
+
     [Fact]
     public void EnglishTitleCollisionWithKeyshiaColeIsNotCrowdLu()
     {
         var track = T("You Complete Me") with { TitleAliases = ["幾分之幾"] };
-        var right = TrackMatcher.Score(["几分之几 (You Complete Me)"], ["卢广仲"], 240, track);
+        // A length a few seconds off, so the score needs the title to match: the artist and an equal length reach the bar alone.
+        var right = TrackMatcher.Score(["几分之几 (You Complete Me)"], ["卢广仲"], 236, track);
         var wrong = TrackMatcher.Score(["You Complete Me"], ["Keyshia Cole"], 240, track);
         Assert.True(right >= LyricsSearch.ConfidentScore);
         Assert.True(wrong < LyricsSearch.ConfidentScore);
