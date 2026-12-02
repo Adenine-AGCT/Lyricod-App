@@ -30,8 +30,10 @@ public class DiagnosticsTests
         Assert.Equal("Lyrics: searching", None(searching: true));
         Assert.Equal("Lyrics: none (nothing found)", None());
         Assert.Equal("Lyrics: none (no result good enough: best 4.5, needs 5.5 and a matching title)", None(best: 4.5));
+        // A result that scored enough and still wasn't used (its title didn't match, or it had no lyrics): not a matter of the score.
+        Assert.Equal("Lyrics: none (no result could be used: best match 9)", None(best: 9));
         // A music player's results pass each source's own bar, not this one.
-        Assert.Equal("Lyrics: none (no result good enough: best 3)", None(music: true, best: 3));
+        Assert.Equal("Lyrics: none (no result could be used: best match 3)", None(music: true, best: 3));
         Assert.Equal("Lyrics: none (lookup is off for this app)", None(lookup: false, best: 8));
         Assert.Equal("Lyrics: none (the video says it has no vocals, so none were looked up)", None(noVocals: true, lookup: false));
         Assert.Equal("Lyrics: none (the one picked by hand didn't load: netease:7)", None(pinned: true, noVocals: true, picked: LyricsRef.Netease(7)));

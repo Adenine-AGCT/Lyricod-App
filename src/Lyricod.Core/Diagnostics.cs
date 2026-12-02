@@ -95,8 +95,11 @@ public static class Diagnostics
                 : noVocals ? "the video says it has no vocals, so none were looked up"
                 : automaticLookupAllowed == false ? "lookup is off for this app"
                 : bestMatchScore is not { } best ? "nothing found"
-                : FormattableString.Invariant($"no result good enough: best {best:0.##}")
-                    + (musicPlayer == false ? FormattableString.Invariant($", needs {LyricsSearch.ConfidentScore:0.##} and a matching title") : "");
+                // The best is the best any result scored. One that scored enough can still go unused: its title
+                // didn't match, a music player's source wanted more, or it had no lyrics to show.
+                : musicPlayer == false && best < LyricsSearch.ConfidentScore
+                    ? FormattableString.Invariant($"no result good enough: best {best:0.##}, needs {LyricsSearch.ConfidentScore:0.##} and a matching title")
+                : FormattableString.Invariant($"no result could be used: best match {best:0.##}");
             words.Add(searching ? "Lyrics: searching" : $"Lyrics: none ({why})");
         }
         string songTiming = track == null ? "" : $"this song {Seconds(songOffset)}, ";

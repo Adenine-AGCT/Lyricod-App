@@ -86,6 +86,8 @@ public sealed partial class IslandWindow
                 _liquidFailed = true;
                 if ((failed.Ended || _liquidRetries > 0) && WantsLiquid) RetryLiquidLater();
             }
+            // Not wanted just now (the island hidden): off, whatever ended it before. Windows ends the capture whenever the display sleeps.
+            else if (!on) _liquidFailed = false;
             StopLiquid();
             return false;
         }
