@@ -71,15 +71,16 @@ sealed class Overlay
         Win32.RaiseTopmost(_hwnd);
     }
 
-    /// <summary>Puts every showing overlay back on top that needs it; <paramref name="inUse"/> is the app in use's process.</summary>
-    static void GuardAll(uint inUse)
+    /// <summary>Puts every showing overlay back on top that needs it; <paramref name="window"/> is the window in use, of the process <paramref name="inUse"/>.</summary>
+    static void GuardAll(nint window, uint inUse)
     {
         foreach (var overlay in Showing.ToArray())
         {
             nint hwnd = overlay._hwnd;
             if (!Win32.IsWindowVisible(hwnd)) continue;
             if (Win32.IsIconic(hwnd) || !Win32.IsTopmost(hwnd)) { overlay.KeepOnTop(); continue; }
-            nint cover = overlay.Force ? Win32.CoveredBy(hwnd, LeftAbove, OwnProcess) : Win32.CoveredBy(hwnd, LeftAbove, OwnProcess, inUse);
+            // Forced, the window in use counts as a cover too, unless it's one of Lyricod's (the lyrics window, kept on top).
+            nint cover = Win32.CoveredBy(hwnd, LeftAbove, overlay.Force && inUse != OwnProcess ? window : 0, OwnProcess, inUse);
             if (cover != 0) overlay.RaiseAbove(cover, inUse);
         }
     }
@@ -111,8 +112,9 @@ sealed class Overlay
             try
             {
                 LeftAbove.RemoveWhere(h => !Win32.IsWindow(h));
-                Win32.GetWindowThreadProcessId(Win32.GetForegroundWindow(), out uint inUse);
-                GuardAll(inUse);
+                nint window = Win32.GetForegroundWindow();
+                Win32.GetWindowThreadProcessId(window, out uint inUse);
+                GuardAll(window, inUse);
             }
             catch (Exception e) { Log.Write("keep on top: " + e); }
         };
@@ -137,15 +139,15 @@ sealed class Overlay
             foreach (var overlay in Showing.ToArray()) overlay.ForegroundChanged?.Invoke();
             Win32.GetWindowThreadProcessId(hwnd, out uint process);
             if (process == OwnProcess) return;
-            GuardAll(process);
+            GuardAll(hwnd, process);
         }
         catch (Exception e) { Log.Write("keep on top: " + e); }
     }
 
     public nint Handle => _hwnd;
 
-    /// <summary>Goes above the app in use's windows too (its menus and tooltips still stay above): for a game that keeps its
-    /// borderless window always on top, which would otherwise cover the overlay like any window of the app in use.</summary>
+    /// <summary>Goes above the window in use too: a game that keeps its borderless window always on top would otherwise cover
+    /// the overlay, like any window of the app in use. The app's other windows still cover it: a menu that opens over it.</summary>
     public bool Force { get; set; }
 
     /// <summary>A window came forward, Lyricod's own included: what's behind this one is about to change.</summary>

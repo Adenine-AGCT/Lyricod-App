@@ -15,7 +15,10 @@ namespace Lyricod;
 /// </summary>
 sealed partial class LiquidGlass
 {
-    /// <summary>How often the glass follows the screen at most, in frames a second (Settings › General › Animation).</summary>
+    /// <summary>The rate to ask for to get every frame: one no display reaches.</summary>
+    public const int EveryFrame = 1000;
+
+    /// <summary>How often the glass follows the screen at most, in frames a second (Lyricod Glass's refresh rate).</summary>
     public int FramesPerSecond
     {
         get;
@@ -260,7 +263,7 @@ sealed partial class LiquidGlass
 
     internal string FrameDetail =>
         $"{_frames} frames, {_draws} drawn, {_same} unchanged ({(_unreadable ? "can't be read" : "read directly")})"
-        + $", {(RateLimited ? $"at most {(_resting ? StillFramesPerSecond : FramesPerSecond)} a second" : "no rate limit")}";
+        + $", {(!RateLimited ? "no rate limit" : !_resting && FramesPerSecond >= EveryFrame ? "every frame" : $"at most {(_resting ? StillFramesPerSecond : FramesPerSecond)} a second")}";
 
     /// <summary>
     /// Whether the screen behind the island is as it was when the glass last drew from it: the
@@ -392,14 +395,14 @@ sealed partial class LiquidGlass
         finally { Marshal.Release(session3); }
     }
 
+    /// <summary>Windows can pace the capture (see <see cref="LimitRate"/>): before 24H2 every frame comes whatever is asked.</summary>
+    public static bool CanLimitRate => Environment.OSVersion.Version.Build >= 26100;
+
     /// <summary>
     /// Asks Windows for frames no more often than <paramref name="perSecond"/> times a second, so a
     /// screen that changes all the time (a video, a game) costs only that much. Newer than the SDK,
     /// like the border (24H2).
     /// </summary>
-    /// <summary>Windows can pace the capture (see <see cref="LimitRate"/>): before 24H2 every frame comes whatever is asked.</summary>
-    public static bool CanLimitRate => Environment.OSVersion.Version.Build >= 26100;
-
     static unsafe bool LimitRate(GraphicsCaptureSession session, int perSecond)
     {
         if (perSecond <= 0) return false;

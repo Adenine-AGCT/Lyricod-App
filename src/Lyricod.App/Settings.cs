@@ -277,8 +277,7 @@ public sealed class Settings : INotifyPropertyChanged
     public FrameRate FrameRate { get => _frameRate; set => Set(ref _frameRate, value); }
     /// <summary>How often the liquid glass follows the screen, a second; 0 for every frame the display shows.</summary>
     public int GlassRate { get => _glassRate; set => Set(ref _glassRate, value is 0 or 15 or 30 or 60 or 120 ? value : (int)FrameRate.Balanced); }
-    /// <summary>The rate asked of Windows: for every frame, one no display reaches.</summary>
-    [JsonIgnore] public int GlassFramesPerSecond => _glassRate > 0 ? _glassRate : 1000;
+    [JsonIgnore] public int GlassFramesPerSecond => _glassRate > 0 ? _glassRate : LiquidGlass.EveryFrame;
     /// <summary>The island goes above the app in use's always-on-top windows too: a game that keeps its borderless window on top.</summary>
     public bool IslandForceOnTop { get => _islandForceOnTop; set => Set(ref _islandForceOnTop, value); }
     /// <summary>As <see cref="IslandForceOnTop"/>, for the desktop lyrics.</summary>
@@ -340,13 +339,13 @@ public sealed class Settings : INotifyPropertyChanged
     internal static Settings? Read(string json, bool liquidSupported = true)
     {
         var file = JsonNode.Parse(json) as JsonObject;
+        // Saved before the liquid glass had its own rate: it followed Animation's, and starts from there.
+        if (file?[nameof(FrameRate)] is JsonValue animation && Enum.TryParse<FrameRate>(animation.ToString(), out var rate) && Enum.IsDefined(rate))
+            file.TryAdd(nameof(GlassRate), (int)rate);
         while (true)
         {
             // Saved before the 3D effect had styles, or with one this version can't read: its glass is the bright one's.
             if (file?.ContainsKey(nameof(GlassTransparency)) == true) file.TryAdd(nameof(GlassShineStyle), nameof(ShineStyle.Bright));
-            // Saved before the liquid glass had its own rate: it followed Animation's, and starts from there.
-            if (file?[nameof(FrameRate)] is JsonValue animation && Enum.TryParse<FrameRate>(animation.ToString(), out var rate) && Enum.IsDefined(rate))
-                file.TryAdd(nameof(GlassRate), (int)rate);
             try
             {
                 var s = file.Deserialize<Settings>(Json);

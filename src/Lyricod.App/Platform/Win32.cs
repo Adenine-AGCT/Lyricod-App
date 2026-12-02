@@ -181,8 +181,9 @@ static partial class Win32
     /// The highest window shown above <paramref name="hwnd"/> that overlaps it, or 0, leaving out
     /// <paramref name="leftAbove"/>, <paramref name="ignoredProcesses"/>' windows, menus, tooltips and
     /// the taskbar with its pop-ups (but not the desktop, which Show Desktop can put on top).
+    /// <paramref name="counted"/>, if not 0, counts whatever its process.
     /// </summary>
-    public static unsafe nint CoveredBy(nint hwnd, ICollection<nint> leftAbove, params uint[] ignoredProcesses)
+    public static unsafe nint CoveredBy(nint hwnd, ICollection<nint> leftAbove, nint counted, params uint[] ignoredProcesses)
     {
         if (!GetWindowRect(hwnd, out var me)) return 0;
         nint highest = 0;
@@ -194,7 +195,7 @@ static partial class Win32
             if (!GetWindowRect(above, out var r) || r.Right <= me.Left || r.Left >= me.Right || r.Bottom <= me.Top || r.Top >= me.Bottom) continue;
             if (leftAbove.Contains(above)) continue;
             GetWindowThreadProcessId(above, out uint process);
-            if (Array.IndexOf(ignoredProcesses, process) >= 0) continue;
+            if (above != counted && Array.IndexOf(ignoredProcesses, process) >= 0) continue;
             var kind = new string(name, 0, GetClassName(above, name, 64));
             if (kind is "#32768" or "tooltips_class32" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "NotifyIconOverflowWindow"
                 or "TopLevelWindowForOverflowXamlIsland" or "TaskListThumbnailWnd" or "XamlExplorerHostIslandWindow"
