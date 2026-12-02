@@ -32,6 +32,7 @@
   <data name="PlatformNote" xml:space="preserve"><value>Built on .NET and the Windows App SDK by Microsoft.</value></data>
   <data name="Trademarks" xml:space="preserve"><value>Trademarks</value></data>
   <data name="TrademarksText" xml:space="preserve"><value>Windows is a trademark of the Microsoft group of companies. NetEase Cloud Music is a trademark of NetEase, Inc. QQ Music is a trademark of Tencent. MiSans is a trademark of Xiaomi. Klee is a trademark of Fontworks. Lyricod is an independent project and is not affiliated with, endorsed or sponsored by Microsoft, NetEase, Tencent, Xiaomi or Fontworks.</value></data>
+  <data name="MadeWith" xml:space="preserve"><value>Made with love, by duuuck &amp; friends ♡</value></data>
   <data name="SettingsTitle" xml:space="preserve"><value>Lyricod settings</value></data>
   <data name="LyricsWindowTitle" xml:space="preserve"><value>Lyrics window</value></data>
   <data name="PaneGeneral" xml:space="preserve"><value>General</value></data>

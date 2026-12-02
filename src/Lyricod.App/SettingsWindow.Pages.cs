@@ -494,5 +494,6 @@ public sealed partial class SettingsWindow
 
         Heading(L.Get("Trademarks"));
         Group(new TextBlock { Text = L.Get("TrademarksText"), Style = Style("Detail") });
+        Page.Children.Add(Centred(new TextBlock { Text = L.Get("MadeWith"), Style = Style("Detail"), Margin = new Thickness(0, 24, 0, 8) }));
     }
 }

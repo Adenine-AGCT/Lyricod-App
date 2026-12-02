@@ -32,6 +32,7 @@
   <data name="PlatformNote" xml:space="preserve"><value>基于 Microsoft 的 .NET 和 Windows App SDK 构建。</value></data>
   <data name="Trademarks" xml:space="preserve"><value>商标</value></data>
   <data name="TrademarksText" xml:space="preserve"><value>Windows 是 Microsoft 集团公司的商标。网易云音乐是网易公司的商标。QQ音乐是腾讯的商标。MiSans 是小米的商标。Klee 是 Fontworks 的商标。Lyricod 是独立项目，与 Microsoft、网易、腾讯、小米或 Fontworks 没有关联，也未获得其认可或赞助。</value></data>
+  <data name="MadeWith" xml:space="preserve"><value>Made with love, by duuuck &amp; friends ♡</value></data>
   <data name="SettingsTitle" xml:space="preserve"><value>Lyricod 设置</value></data>
   <data name="LyricsWindowTitle" xml:space="preserve"><value>歌词窗口</value></data>
   <data name="PaneGeneral" xml:space="preserve"><value>通用</value></data>
