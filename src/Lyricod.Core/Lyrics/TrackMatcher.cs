@@ -49,6 +49,9 @@ public static partial class TrackMatcher
     [GeneratedRegex(@"(english|japanese|chinese|mandarin|cantonese|korean|thai|spanish|french|german|italian|portuguese)\s*(ver(sion)?|edition)\b|[\(（\[【]\s*(english|japanese|chinese|mandarin|cantonese|korean|thai|spanish|french|german|italian|portuguese)\s*[\)）\]】]|(" + Chinese + @"|英|日|韩|粤)\s*(版|ver)|[\(（\[【]\s*(" + Chinese + @"|粤)\s*[\)）\]】]|\b(jpn?|kr|kor|eng)\s*ver(sion)?\b|\bvers(i[oó]n|[aã]o)\s*(en\s+|em\s+)?(" + Romance + @")(?![\p{L}])|(?<![\p{L}])(" + Romance + @")\s*vers(i[oó]n|[aã]o)\b")]
     private static partial Regex LanguageVersion();
 
+    [GeneratedRegex("^(" + Chinese + "|粤)$")]
+    private static partial Regex LanguageWord();
+
     // An instrument playing the tune is no vocals too; a guitar cover is often sung, so only fingerstyle is.
     [GeneratedRegex(@"finger\s*style|指弹|ソロギター|(?<![a-z])(?:violin|viola|cello|piano|harp|flute|sax(?:ophone)?|erhu|guzheng|music\s*box|小提琴|钢琴|二胡|古筝|八音盒|ピアノ|オルゴール)\s*(?:cover|sheet|翻奏|演奏)|instrumental|\binst\b|伴奏|纯音乐|off\s*vocal|karaoke|カラオケ|オフボーカル|backing\s*track|消音|no\s*vocals?")]
     private static partial Regex NoVocals();
@@ -79,6 +82,8 @@ public static partial class TrackMatcher
     internal static bool OnlyVersion(string s)
     {
         var t = WordsHelper.ToSimplifiedChinese(s).ToLowerInvariant();
+        // What a bracket held: "粤" from "【粤】". English names stay titles: there are songs called "German".
+        if (LanguageWord().IsMatch(t.Trim())) return true;
         t = Variant().Replace(NoVocals().Replace(LanguageVersion().Replace(t, ""), ""), "");
         return Normalize(t).Length == 0 && Versions($"({s})").Count > 0;
     }

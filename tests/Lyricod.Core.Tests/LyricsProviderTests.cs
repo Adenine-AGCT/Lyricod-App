@@ -812,6 +812,18 @@ public class LyricsProviderTests
         Assert.Equal(LyricsRef.Netease(2), (await fixture.Provider.GetLyrics(video, search: Browser(), ct: TestContext.Current.CancellationToken))?.Ref);
     }
 
+    [Theory]
+    [InlineData("G.E.M. 鄧紫棋 - 天空沒有極限 (粵) Official MV")]
+    // 【】 round a language is a note on the song, not its title.
+    [InlineData("G.E.M. 鄧紫棋 - 天空沒有極限【粵】")]
+    [InlineData("G.E.M. 鄧紫棋 - 天空沒有極限【粵語】")]
+    public async Task ACantoneseVideoFindsTheCantoneseCopy(string title)
+    {
+        using var fixture = Catalogue((1, "天空没有极限", "G.E.M.邓紫棋", 279), (2, "天空没有极限 (粤)", "G.E.M.邓紫棋", 279));
+        var video = new Track { Title = title, Artist = "Lyric Ch", Duration = 279 };
+        Assert.Equal(LyricsRef.Netease(2), (await fixture.Provider.GetLyrics(video, search: Browser(), ct: TestContext.Current.CancellationToken))?.Ref);
+    }
+
     [Fact]
     public async Task TheSameKindOfTakeStillConfirms()
     {
