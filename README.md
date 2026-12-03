@@ -63,7 +63,7 @@ Display lyrics above other windows: the current line, and under it the translati
 
 ### Lyrics window
 
-View the whole song in a separate window, with optional album artwork in the background. Lyrics scroll with playback. With synced lyrics, clicking a line seeks to that point in the song if the player allows it. If you scroll the lyrics yourself, the window returns to the current line a few seconds after you stop. The window has its own playback controls; in a wide window or full screen, they fade out while music plays and the pointer is still. Its progress bar takes the cover's colour, and shows the time at the point the pointer rests on. Space plays or pauses, and the Left and Right arrow keys go back or forward 5 seconds. Press F11 for full screen, or click the pin to keep the window above other windows.
+View the whole song in a separate window, with optional album artwork in the background. Lyrics scroll with playback. With synced lyrics, clicking a line seeks to that point in the song if the player allows it. If you scroll the lyrics yourself, the window returns to the current line a few seconds after you stop. The window has its own playback controls; in a wide window or full screen, they fade out while music plays and the pointer is still. Its progress bar takes the cover's colour, and shows the time at the point the pointer rests on. Space plays or pauses, and the Left and Right arrow keys go back or forward 5 seconds. Press F11 for full screen, or click the pin to keep the window above other windows. If the window is open when you quit Lyricod, it opens again the next time Lyricod starts.
 
 ![Separate lyrics window with album art and the current line half sung](assets/lyrics-window.en.png)
 
@@ -75,7 +75,7 @@ In Settings > Lyrics window > Sung lyrics you can change how sung words are high
 
 Lyricod also runs in the system tray. Open its tray panel to control playback, show or hide the lyric views, choose lyrics, or adjust the current song's timing. When nothing is playing, the panel has a button to open the player you last listened with. You can set global shortcuts for common actions in Settings > Shortcuts.
 
-<img src="assets/tray-panel.en.png" alt="Lyricod tray panel with playback controls, the two lyric views, and lyric settings" width="360">
+<img src="assets/tray-panel.en.png" alt="Lyricod tray panel with playback controls, the three lyric views, and lyric settings" width="360">
 
 ## Supported players
 
