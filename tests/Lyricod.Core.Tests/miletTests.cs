@@ -2,7 +2,7 @@ namespace Lyricod.Core.Tests;
 
 // Song names are real; decorated video titles, competing results and durations below are
 // synthetic fixtures unless explicitly noted. Keep this suite offline and deterministic.
-public class MiletTests
+public class miletTests
 {
     static Track T(string title) => new() { TrackId = "milet-test", Title = title, Artist = "milet", Duration = 240 };
 
