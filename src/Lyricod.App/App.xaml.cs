@@ -85,7 +85,11 @@ public partial class App : Application
         DisplayPower.Watch(_desktop);
         _island = new IslandWindow(_model, _settings, OpenLyricsWindow, () => OpenSettings());
 
+        nint front = Win32.GetForegroundWindow();
         _tray = new TrayIcon(1, Path.Combine(AppContext.BaseDirectory, "Assets", "Lyricod.ico"), "Lyricod");
+        // WinUIEx makes a hidden window for the icon, and it takes the keyboard: whatever had it gets it back.
+        Win32.GetWindowThreadProcessId(Win32.GetForegroundWindow(), out uint holder);
+        if (holder == (uint)Environment.ProcessId) Win32.SetForegroundWindow(front);
         // Either click opens the panel.
         _panel = new TrayPanel(_model, _settings, () => OpenSettings(), OpenChooseLyrics, Quit, _updates)
         {

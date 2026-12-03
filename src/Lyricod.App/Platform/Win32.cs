@@ -169,6 +169,10 @@ static partial class Win32
     public static partial nint GetForegroundWindow();
 
     [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetForegroundWindow(nint hwnd);
+
+    [LibraryImport("user32.dll")]
     private static partial nint GetWindow(nint hwnd, uint command);
 
     [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")]
