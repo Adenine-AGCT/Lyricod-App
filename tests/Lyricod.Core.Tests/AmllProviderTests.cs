@@ -198,15 +198,22 @@ public class AmllProviderTests
         bool uploaded = false;
         using var fixture = new Fixture(request => !uploaded && request.RequestUri!.AbsolutePath.Contains("/raw-lyrics/") ? Text("", HttpStatusCode.NotFound) : null, found: Lrclib());
         Assert.Equal("LRCLIB", (await fixture.Provider.GetLyrics(Hello, ct: TestContext.Current.CancellationToken))?.Source);
-        uploaded = true;
         int before = fixture.Requests.Count, shown = 0;
         Assert.Equal("LRCLIB", (await fixture.Provider.GetLyrics(Hello, onCached: _ => shown++, ct: TestContext.Current.CancellationToken))?.Source);
         Assert.Equal((before, 0), (fixture.Requests.Count, shown));
+        // A day on the database is asked, has no copy to give, and is left alone until the next day.
+        File.SetLastWriteTimeUtc(fixture.CacheFile, DateTime.UtcNow.AddHours(-25));
+        Assert.Equal("LRCLIB", (await fixture.Provider.GetLyrics(Hello, onCached: _ => shown++, ct: TestContext.Current.CancellationToken))?.Source);
+        Assert.True(fixture.Requests.Count > before);
+        before = fixture.Requests.Count;
+        Assert.Equal("LRCLIB", (await fixture.Provider.GetLyrics(Hello, onCached: _ => shown++, ct: TestContext.Current.CancellationToken))?.Source);
+        Assert.Equal((before, 1), (fixture.Requests.Count, shown));
+        uploaded = true;
         File.SetLastWriteTimeUtc(fixture.CacheFile, DateTime.UtcNow.AddHours(-25));
         var lyrics = await fixture.Provider.GetLyrics(Hello, onCached: _ => shown++, ct: TestContext.Current.CancellationToken);
         Assert.Equal(new LyricsRef(LyricsSource.Amll, HelloFile), lyrics?.Ref);
-        // The saved lyrics showed while the database was asked.
-        Assert.Equal(1, shown);
+        // The saved lyrics showed each time the database was asked.
+        Assert.Equal(2, shown);
         Assert.Equal(lyrics!.Ref, (await fixture.Provider.GetLyrics(Hello, ct: TestContext.Current.CancellationToken))?.Ref);
     }
 
@@ -244,6 +251,8 @@ public class AmllProviderTests
         // Lines broken elsewhere, capitals and punctuation don't matter; an upload timed a little late is the same recording.
         Assert.True(LyricsProvider.SameLyrics(Copy(true, (10.3, "Sing me a song"), (12, "of a lass that is gone"), (15.2, "say could that lass be I"), (20.4, "Merry of soul"), (22, "she sailed on a day"), (25.1, "over the sea to Skye")), words));
         Assert.True(LyricsProvider.SameLyrics(Copy(false, (0, "Sing me a song of a lass that is gone"), (0, "Say, could that lass be I?"), (0, "Merry of soul she sailed on a day"), (0, "Over the sea to Skye")), words));
+        // A line of three characters in one copy is the start of a longer one in the other.
+        Assert.True(LyricsProvider.SameLyrics(Copy(true, (10, "阳光下"), (12, "的泡沫"), (15, "是彩色的"), (20, "就像被"), (22, "骗的我")), Copy(true, (10, "阳光下的泡沫"), (15, "是彩色的"), (20, "就像被骗的我"))));
         // The same words sung later: a live take, another master.
         Assert.False(LyricsProvider.SameLyrics(Copy(true, (12, "Sing me a song of a lass that is gone"), (17, "Say, could that lass be I?"), (22, "Merry of soul she sailed on a day"), (27, "Over the sea to Skye")), words));
         // A whole line later, each line starts where the one after it does in the other copy.

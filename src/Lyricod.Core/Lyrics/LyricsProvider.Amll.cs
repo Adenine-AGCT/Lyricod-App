@@ -346,7 +346,10 @@ public sealed partial class LyricsProvider
         if (ra.Count(rb.Contains) < 0.7 * Math.Max(ra.Count, rb.Count)) return false;
         if (!found.IsSynced || !other.IsSynced) return true;
         var (few, many) = a.Count <= b.Count ? (a, b) : (b, a);
-        return few.Count(x => many.Any(y => Math.Abs(y.Start - x.Start) <= 0.5 && Runs(x.Text).Intersect(Runs(y.Text)).Any())) >= 0.8 * few.Count;
+        // A line too short for a run is the same line when the other holds it.
+        static bool Shared(string x, string y) =>
+            Math.Min(x.Length, y.Length) < 4 ? x.Contains(y, StringComparison.Ordinal) || y.Contains(x, StringComparison.Ordinal) : Runs(x).Intersect(Runs(y)).Any();
+        return few.Count(x => many.Any(y => Math.Abs(y.Start - x.Start) <= 0.5 && Shared(x.Text, y.Text))) >= 0.8 * few.Count;
     }
 
     /// <summary>Null when the lyrics run past the end of the song: another recording.</summary>
