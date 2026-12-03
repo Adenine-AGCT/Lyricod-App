@@ -37,8 +37,8 @@ public class AmllProviderTests
 
     /// <summary>
     /// The database on its first host; NetEase has Hello too when <paramref name="others"/>, else the
-    /// other sources have nothing. Requests are logged. The index is already on disk unless
-    /// <paramref name="saved"/> is false.
+    /// other sources have nothing, or what <paramref name="found"/> answers. Requests are logged. The
+    /// index is already on disk unless <paramref name="saved"/> is false.
     /// </summary>
     sealed class Fixture : IDisposable
     {
@@ -47,7 +47,7 @@ public class AmllProviderTests
         public LyricsProvider Provider { get; }
         readonly StubHandler _handler;
 
-        public Fixture(Func<HttpRequestMessage, HttpResponseMessage?>? amll = null, string ttml = HelloTtml, bool saved = true, bool others = false)
+        public Fixture(Func<HttpRequestMessage, HttpResponseMessage?>? amll = null, string ttml = HelloTtml, bool saved = true, bool others = false, Func<Uri, string?>? found = null)
         {
             var index = Index;
             _handler = new StubHandler(request =>
@@ -58,8 +58,8 @@ public class AmllProviderTests
                     return amll?.Invoke(request) ?? (uri.Host != Raw ? Text("", HttpStatusCode.NotFound)
                         : uri.AbsolutePath.EndsWith("/metadata/raw-lyrics-index.jsonl") ? Text(index)
                         : uri.AbsolutePath.EndsWith("/raw-lyrics/" + HelloFile) ? Text(ttml) : Text("404: Not Found", HttpStatusCode.NotFound));
-                return Text(!others ? "{}" : uri.AbsolutePath.Contains("cloudsearch") && uri.Query.Contains("type=1&") ? NeteaseSong
-                    : uri.AbsolutePath.Contains("lyric/v1") ? NeteaseLyrics : "{}");
+                return Text(found?.Invoke(uri) ?? (!others ? "{}" : uri.AbsolutePath.Contains("cloudsearch") && uri.Query.Contains("type=1&") ? NeteaseSong
+                    : uri.AbsolutePath.Contains("lyric/v1") ? NeteaseLyrics : "{}"));
             });
             Provider = new LyricsProvider(Dir, "test", _handler);
             if (saved) SaveIndex(Index, hoursAgo: 1);
@@ -76,6 +76,7 @@ public class AmllProviderTests
             if (etag != null) File.WriteAllText(Path.Combine(Dir, "amll", "raw-lyrics-index.etag"), etag);
         }
 
+        public string CacheFile => Directory.GetFiles(Dir, "*.json").Single();
         public int AmllRequests => Requests.Count(r => r.RequestUri!.Host is Raw or JsDelivr or Mirror);
         public void Dispose() { _handler.Dispose(); Directory.Delete(Dir, recursive: true); }
     }
@@ -112,7 +113,117 @@ public class AmllProviderTests
     {
         using var fixture = new Fixture(others: true);
         Assert.Equal("NetEase", (await fixture.Provider.GetLyrics(Hello, ct: TestContext.Current.CancellationToken))?.Source);
-        Assert.DoesNotContain(fixture.Requests, r => r.RequestUri!.AbsolutePath.Contains("/raw-lyrics/"));
+        // The database's copy is looked at for its word timing, and has other words.
+        Assert.Single(fixture.Requests, r => r.RequestUri!.AbsolutePath.Contains("/raw-lyrics/"));
+    }
+
+    /// <summary>LRCLIB having Hello with these lyrics; by default the database's line, timed by line.</summary>
+    static Func<Uri, string?> Lrclib(string lyrics = "\"syncedLyrics\":\"[00:34.00]About time\"") => uri =>
+        uri.Host == "lrclib.net" && uri.AbsolutePath == "/api/get" ? "{\"id\":9,\"trackName\":\"Hello\",\"artistName\":\"Singer\",\"duration\":120," + lyrics + "}" : null;
+
+    static Func<Uri, string?> Netease(string lyrics) => uri =>
+        uri.AbsolutePath.Contains("cloudsearch") && uri.Query.Contains("type=1&") ? NeteaseSong : uri.AbsolutePath.Contains("lyric/v1") ? lyrics : null;
+
+    [Theory]
+    [InlineData("netease")]
+    [InlineData("lrclib")]
+    public async Task LineTimedLyricsFromElsewhereGetTheDatabasesWordTiming(string source)
+    {
+        using var fixture = new Fixture(found: source == "lrclib" ? Lrclib() : Netease("""{"lrc":{"lyric":"[00:34.00]About time"}}"""));
+        var lyrics = await fixture.Provider.GetLyrics(Hello, ct: TestContext.Current.CancellationToken);
+        Assert.Equal(new LyricsRef(LyricsSource.Amll, HelloFile), lyrics?.Ref);
+        Assert.True(lyrics!.IsWordSynced);
+        // Accepted as the lyrics it replaces were: by title, artist and length.
+        Assert.Equal(8.5, lyrics.MatchScore);
+        int before = fixture.Requests.Count;
+        Assert.Equal(lyrics.Ref, (await fixture.Provider.GetLyrics(Hello, ct: TestContext.Current.CancellationToken))?.Ref);
+        Assert.Equal(before, fixture.Requests.Count);
+    }
+
+    [Fact]
+    public async Task UntimedLyricsInABrowserGetTheDatabasesCopy()
+    {
+        // The channel alone names the singer, and the index has no length: the database isn't sure enough by itself.
+        var video = Hello with { Artist = "Singer - Topic" };
+        using var fixture = new Fixture(found: Lrclib("\"plainLyrics\":\"About time\""));
+        var lyrics = await fixture.Provider.GetLyrics(video, search: new LyricsSearch(false, isBrowser: true), ct: TestContext.Current.CancellationToken);
+        Assert.Equal(new LyricsRef(LyricsSource.Amll, HelloFile), lyrics?.Ref);
+        Assert.Equal(8.5, lyrics!.MatchScore);
+        int before = fixture.Requests.Count;
+        Assert.True((await fixture.Provider.GetLyrics(video, search: new LyricsSearch(false, isBrowser: true), ct: TestContext.Current.CancellationToken))?.IsWordSynced);
+        Assert.Equal(before, fixture.Requests.Count);
+    }
+
+    [Theory]
+    [InlineData("[00:10.00]About time")] // the same words sung at another time: another recording
+    [InlineData("[00:34.00]Another song altogether")]
+    public async Task ADatabaseCopyOfOtherLyricsIsNotUsed(string lrc)
+    {
+        using var fixture = new Fixture(found: Lrclib($"\"syncedLyrics\":\"{lrc}\""));
+        Assert.Equal("LRCLIB", (await fixture.Provider.GetLyrics(Hello, ct: TestContext.Current.CancellationToken))?.Source);
+    }
+
+    [Theory]
+    [InlineData(true, "AMLL TTML DB")]
+    [InlineData(false, "NetEase")]
+    public async Task ATranslationIsNotGivenUpForWordTiming(bool translated, string source)
+    {
+        var ttml = translated ? HelloTtml : HelloTtml.Replace("""<span ttm:role="x-translation" xml:lang="zh-Hans">是时候</span>""", "");
+        using var fixture = new Fixture(ttml: ttml, found: Netease("""{"lrc":{"lyric":"[00:34.00]About time"},"tlyric":{"lyric":"[00:34.00]是时候"}}"""));
+        var lyrics = await fixture.Provider.GetLyrics(Hello, ct: TestContext.Current.CancellationToken);
+        Assert.Equal(source, lyrics?.Source);
+        Assert.Equal("是时候", lyrics!.Lines[0].Translation);
+    }
+
+    [Fact]
+    public async Task SavedLyricsAreCheckedAgainstTheDatabaseOnceADay()
+    {
+        bool uploaded = false;
+        using var fixture = new Fixture(request => !uploaded && request.RequestUri!.AbsolutePath.Contains("/raw-lyrics/") ? Text("", HttpStatusCode.NotFound) : null, found: Lrclib());
+        Assert.Equal("LRCLIB", (await fixture.Provider.GetLyrics(Hello, ct: TestContext.Current.CancellationToken))?.Source);
+        uploaded = true;
+        int before = fixture.Requests.Count, shown = 0;
+        Assert.Equal("LRCLIB", (await fixture.Provider.GetLyrics(Hello, onCached: _ => shown++, ct: TestContext.Current.CancellationToken))?.Source);
+        Assert.Equal((before, 0), (fixture.Requests.Count, shown));
+        File.SetLastWriteTimeUtc(fixture.CacheFile, DateTime.UtcNow.AddHours(-25));
+        var lyrics = await fixture.Provider.GetLyrics(Hello, onCached: _ => shown++, ct: TestContext.Current.CancellationToken);
+        Assert.Equal(new LyricsRef(LyricsSource.Amll, HelloFile), lyrics?.Ref);
+        // The saved lyrics showed while the database was asked.
+        Assert.Equal(1, shown);
+        Assert.Equal(lyrics!.Ref, (await fixture.Provider.GetLyrics(Hello, ct: TestContext.Current.CancellationToken))?.Ref);
+    }
+
+    [Fact]
+    public async Task LyricsChosenByHandStay()
+    {
+        using var fixture = new Fixture(found: uri => uri.Host == "lrclib.net" && uri.AbsolutePath == "/api/get/9"
+            ? """{"id":9,"trackName":"Hello","artistName":"Singer","duration":120,"syncedLyrics":"[00:34.00]About time"}""" : null);
+        var pin = new LyricsRef(LyricsSource.Lrclib, "9");
+        Assert.Equal(pin, (await fixture.Provider.GetLyrics(Hello, pinned: pin, ct: TestContext.Current.CancellationToken))?.Ref);
+        File.SetLastWriteTimeUtc(fixture.CacheFile, DateTime.UtcNow.AddHours(-25));
+        Assert.Equal(pin, (await fixture.Provider.GetLyrics(Hello, pinned: pin, ct: TestContext.Current.CancellationToken))?.Ref);
+        Assert.Equal(0, fixture.AmllRequests);
+    }
+
+    static Lyrics Copy(bool timed, params (double Start, string Text)[] lines) =>
+        new([.. lines.Select(l => new LyricLine { Start = l.Start, Text = l.Text })], "test", timed);
+
+    [Fact]
+    public void TheSameLyricsAreToldByTheirTextAndWhereTheirLinesStart()
+    {
+        var words = Copy(true, (10, "Sing me a song of a lass that is gone"), (15, "Say, could that lass be I?"), (20, "Merry of soul she sailed on a day"), (25, "Over the sea to Skye"));
+        // Lines broken elsewhere, capitals and punctuation don't matter; an upload timed a little late is the same recording.
+        Assert.True(LyricsProvider.SameLyrics(Copy(true, (10.3, "Sing me a song"), (12, "of a lass that is gone"), (15.2, "say could that lass be I"), (20.4, "Merry of soul"), (22, "she sailed on a day"), (25.1, "over the sea to Skye")), words));
+        Assert.True(LyricsProvider.SameLyrics(Copy(false, (0, "Sing me a song of a lass that is gone"), (0, "Say, could that lass be I?"), (0, "Merry of soul she sailed on a day"), (0, "Over the sea to Skye")), words));
+        // The same words sung later: a live take, another master.
+        Assert.False(LyricsProvider.SameLyrics(Copy(true, (12, "Sing me a song of a lass that is gone"), (17, "Say, could that lass be I?"), (22, "Merry of soul she sailed on a day"), (27, "Over the sea to Skye")), words));
+        // Half the song, in either copy.
+        var half = Copy(true, (10, "Sing me a song of a lass that is gone"), (15, "Say, could that lass be I?"));
+        Assert.False(LyricsProvider.SameLyrics(half, words));
+        Assert.False(LyricsProvider.SameLyrics(words, half));
+        // Other words over the same music.
+        Assert.False(LyricsProvider.SameLyrics(Copy(true, (10, "Chante-moi la chanson d'une fille partie"), (15, "Dis, serait-ce moi ?"), (20, "L'âme joyeuse elle a pris la mer"), (25, "Vers l'île de Skye")), words));
+        Assert.False(LyricsProvider.SameLyrics(Copy(true, (10, "啦")), Copy(true, (10, "啦"))));
     }
 
     [Theory]

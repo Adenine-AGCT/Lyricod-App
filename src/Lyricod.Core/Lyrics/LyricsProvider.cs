@@ -7,7 +7,8 @@ namespace Lyricod.Core;
 /// Finds lyrics for a track: the player's own platform first, then NetEase (best coverage for
 /// Chinese music, with translations and word timing), QQ Music and LRCLIB. When none has synced
 /// lyrics whose title matches, the AMLL TTML DB, if the song is clearly in it (the same title in
-/// full and the same artist). Cached on disk.
+/// full and the same artist); and its word-by-word copy of lyrics another source has without word
+/// timing (see WordTimed). Cached on disk.
 /// </summary>
 public sealed partial class LyricsProvider
 {
@@ -36,8 +37,8 @@ public sealed partial class LyricsProvider
 
     /// <param name="search">The player's acceptance bar and this lookup's best score.</param>
     /// <param name="pinned">Lyrics the user chose for this track; skips searching.</param>
-    /// <param name="onCached">Saved lyrics to show now while the other platform is checked for a word-by-word
-    /// copy; the result is then this same object unless the check found one.</param>
+    /// <param name="onCached">Saved lyrics to show now while a word-by-word copy is looked for; the result
+    /// is then this same object unless one was found.</param>
     public async Task<Lyrics?> GetLyrics(Track track, bool ignoreCache = false, LyricsRef? pinned = null, CancellationToken ct = default, Action<Lyrics>? onCached = null, LyricsSearch? search = null)
     {
         search ??= new LyricsSearch(isMusicPlayer: true);
@@ -61,7 +62,7 @@ public sealed partial class LyricsProvider
             ct.ThrowIfCancellationRequested();
             if (words?.Parse() is not { } upgraded)
             {
-                // Not this time (no word-by-word copy, or QQ Music didn't answer): try again tomorrow.
+                // Not this time (no word-by-word copy, or nobody answered): try again tomorrow.
                 try { File.SetLastWriteTimeUtc(file, DateTime.UtcNow); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
                 return cached;
             }
@@ -118,36 +119,43 @@ public sealed partial class LyricsProvider
                 untimed ??= found;
             }
             if (raw != null) return await WordTimed(track, raw, requireTitle, ct, search) ?? raw;
-            if (untimed != null) return untimed;
+            if (untimed != null) return await WordTimed(track, untimed, requireTitle, ct, search) ?? untimed;
         }
         return null;
     }
 
-    /// <summary>NetEase or QQ Music lyrics with line timing only: the other may have the song word by word.</summary>
-    static bool NeedsWordCheck(RawLyrics raw, Lyrics parsed) =>
-        raw.SongRef?.Source is LyricsSource.Netease or LyricsSource.Qq && parsed is { IsSynced: true, IsWordSynced: false };
+    /// <summary>Lyrics without word timing: another source may have the song word by word. The database's own are as it has them.</summary>
+    static bool NeedsWordCheck(RawLyrics raw, Lyrics parsed) => !parsed.IsWordSynced && raw.SongRef?.Source != LyricsSource.Amll;
+
+    /// <summary>NetEase or QQ Music lyrics with line timing only: the other of the two may have the song word by word.</summary>
+    static bool OtherPlatformMayHaveWords(RawLyrics raw, Lyrics parsed) =>
+        raw.SongRef?.Source is LyricsSource.Netease or LyricsSource.Qq && parsed.IsSynced;
 
     /// <summary>
-    /// Saved line-timed lyrics are checked against the other platform at most once a day; a failed check
-    /// (offline, throttled) is tried again. The file's date marks the last try.
+    /// Saved lyrics without word timing are checked for a word-by-word copy at most once a day; a failed
+    /// check (offline, throttled) is tried again. The file's date marks the last try.
     /// </summary>
     static bool WordCheckDue(string file) => DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > TimeSpan.FromHours(24);
 
     /// <summary>
     /// Many songs have line timing on one platform and word by word on the other. When the other
     /// platform's copy is clearly this recording (title, artist and length agree, or the exact song
-    /// QQ Music is playing), its lines and words with <paramref name="raw"/>'s translation; else
-    /// null.
+    /// QQ Music is playing), its lines and words with <paramref name="raw"/>'s translation. Failing
+    /// that, and for LRCLIB's lyrics and untimed ones, the AMLL TTML DB's copy when its lyrics are
+    /// these (<see cref="AmllWords"/>); else null.
     /// </summary>
     async Task<RawLyrics?> WordTimed(Track track, RawLyrics raw, bool requireTitle, CancellationToken ct, LyricsSearch search)
     {
         if (raw.Parse() is not { } lines || !NeedsWordCheck(raw, lines)) return null;
-        var other = raw.SongRef?.Source == LyricsSource.Netease
-            ? await FromQq(track, requireTitle, ct, minScore: 7, search: search)
-            : await FromNetease(track, requireTitle, ct, search, minScore: 7);
-        if (other?.Parse() is not { IsWordSynced: true }) return null;
-        ct.ThrowIfCancellationRequested();
-        return WithTranslation(other, raw);
+        if (OtherPlatformMayHaveWords(raw, lines))
+        {
+            var other = raw.SongRef?.Source == LyricsSource.Netease
+                ? await FromQq(track, requireTitle, ct, minScore: 7, search: search)
+                : await FromNetease(track, requireTitle, ct, search, minScore: 7);
+            ct.ThrowIfCancellationRequested();
+            if (other?.Parse() is { IsWordSynced: true } && WithTranslation(other, raw) is { } merged) return merged;
+        }
+        return await AmllWords(track, raw, lines, ct);
     }
 
     /// <summary>
