@@ -61,7 +61,7 @@ public sealed class Settings : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     // Desktop strip
-    bool _showDesktopLyrics = true;
+    bool _showDesktopLyrics;
     double _desktopFontSize = 30;
     string _sungColor = "#8CD9FF";
     SecondLine _secondLine = SecondLine.TranslationOrNext;
@@ -103,6 +103,7 @@ public sealed class Settings : INotifyPropertyChanged
     bool _lyricsBlurDistant = true;
     SungEffect _lyricsEffect = SungEffect.Lift;
     bool _lyricsAutoHide = true;
+    bool _showLyricsWindow;
     bool _lyricsOnTop;
     WindowSpot? _lyricsWindowSpot;
 
@@ -259,6 +260,8 @@ public sealed class Settings : INotifyPropertyChanged
     /// <summary>Text width at Medium size, before a long line is split into pieces.</summary>
     public int IslandMaxTextWidth { get => _islandMaxTextWidth; set => Set(ref _islandMaxTextWidth, Math.Clamp(value, 320, 600)); }
 
+    /// <summary>The lyrics window is open, and opens again when Lyricod next starts.</summary>
+    public bool ShowLyricsWindow { get => _showLyricsWindow; set => Set(ref _showLyricsWindow, value); }
     public LyricsBackground LyricsBackground { get => _lyricsBackground; set => Set(ref _lyricsBackground, value); }
     public LyricsTextSize LyricsTextSize { get => _lyricsTextSize; set => Set(ref _lyricsTextSize, value); }
     /// <summary>The lyrics window shows translations / pronunciation under each line.</summary>

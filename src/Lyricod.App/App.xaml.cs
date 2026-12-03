@@ -9,8 +9,7 @@ using WinUIEx;
 namespace Lyricod;
 
 /// <summary>
-/// A tray app: no main window. The tray icon's panel shows and hides the views and opens the lyrics
-/// window and Settings.
+/// A tray app: no main window. The tray icon's panel shows and hides the views and opens Settings.
 /// </summary>
 public partial class App : Application
 {
@@ -63,7 +62,11 @@ public partial class App : Application
         Log.Write($"Lyricod {UpdateChecker.Version}{(UpdateChecker.TestBuild is { } build ? $" (test build {build})" : "")} started on Windows {Environment.OSVersion.Version}, "
             + System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant());
         _settings = Settings.Load(LiquidGlass.IsSupported);
-        _settings.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Settings.LyricsOnTop)) KeepChooseLyricsAbove(); };
+        _settings.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Settings.LyricsOnTop)) KeepChooseLyricsAbove();
+            else if (e.PropertyName == nameof(Settings.ShowLyricsWindow)) ApplyLyricsWindow();
+        };
         // A first run gets Lyricod Glass where its liquid effect can run (Windows 11); elsewhere the classic island.
         if (_settings.IsNew && LiquidGlass.IsSupported) _settings.IslandTheme = IslandTheme.Glass;
         // The language chosen in Settings, read once: a change applies after a restart.
@@ -84,7 +87,7 @@ public partial class App : Application
 
         _tray = new TrayIcon(1, Path.Combine(AppContext.BaseDirectory, "Assets", "Lyricod.ico"), "Lyricod");
         // Either click opens the panel.
-        _panel = new TrayPanel(_model, _settings, OpenLyricsWindow, () => OpenSettings(), OpenChooseLyrics, Quit, _updates)
+        _panel = new TrayPanel(_model, _settings, () => OpenSettings(), OpenChooseLyrics, Quit, _updates)
         {
             OpenNeteaseSync = OpenNeteaseSync,
         };
@@ -102,6 +105,8 @@ public partial class App : Application
         // anything above threw, this is never reached and the launcher puts the old copy back.
         Platform.UpdateHealth.SignalStarted();
         if (_settings.OpenPlayerAtStart && BackgroundStart.ByUser(Environment.GetCommandLineArgs(), Platform.UpdateHealth.Pending)) OpenLastPlayer();
+        try { ApplyLyricsWindow(starting: true); }
+        catch (Exception e) { Log.Write(e); } // Lyricod carries on without the window
     }
 
     /// <summary>Opens the player a song was last heard from, unless it's open already.</summary>
@@ -117,15 +122,35 @@ public partial class App : Application
 
     static string Trim(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
 
+    /// <summary>Opens the lyrics window, or brings it forward.</summary>
     void OpenLyricsWindow()
     {
+        _settings!.ShowLyricsWindow = true;
+        _lyricsWindow?.Activate();
+    }
+
+    /// <summary>Opens or closes the lyrics window as its setting says. Left open when Lyricod quit, it opens
+    /// with it again, without taking the focus.</summary>
+    void ApplyLyricsWindow(bool starting = false)
+    {
+        if (!_settings!.ShowLyricsWindow)
+        {
+            _lyricsWindow?.Close();
+            return;
+        }
         if (_lyricsWindow == null)
         {
-            _lyricsWindow = new LyricsWindow(_model!, _settings!, OpenChooseLyrics);
-            _lyricsWindow.Closed += (_, _) => { _lyricsWindow = null; KeepChooseLyricsAbove(); };
+            _lyricsWindow = new LyricsWindow(_model!, _settings, OpenChooseLyrics);
+            _lyricsWindow.Closed += (_, _) =>
+            {
+                _lyricsWindow = null;
+                KeepChooseLyricsAbove();
+                // Closed by hand it stays closed; closed by Lyricod quitting, it's still wanted.
+                if (!_quitting) _settings!.ShowLyricsWindow = false;
+            };
             KeepChooseLyricsAbove();
         }
-        _lyricsWindow.Activate();
+        if (starting) _lyricsWindow.AppWindow.Show(false); else _lyricsWindow.Activate();
     }
 
     void OpenChooseLyrics()
@@ -157,9 +182,7 @@ public partial class App : Application
             case ShortcutAction.Previous: _ = model.Previous(); break;
             case ShortcutAction.ToggleDesktop: settings.ShowDesktopLyrics = !settings.ShowDesktopLyrics; break;
             case ShortcutAction.ToggleIsland: settings.ShowIsland = !settings.ShowIsland; break;
-            case ShortcutAction.ToggleLyricsWindow:
-                if (_lyricsWindow == null) OpenLyricsWindow(); else _lyricsWindow.Close();
-                break;
+            case ShortcutAction.ToggleLyricsWindow: settings.ShowLyricsWindow = !settings.ShowLyricsWindow; break;
             case ShortcutAction.LyricsEarlier: model.SetSongOffset(model.SongOffset + 0.5); break;
             case ShortcutAction.LyricsLater: model.SetSongOffset(model.SongOffset - 0.5); break;
         }

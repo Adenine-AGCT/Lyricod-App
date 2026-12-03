@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What the tray icon opens, laid out like Windows' own quick settings: now playing, the desktop
-     and island tiles, this song's lyrics and timing, and a footer. Opens above the notification
-     area and closes when it loses focus. -->
+<!-- What the tray icon opens, laid out like Windows' own quick settings: now playing, the view
+     tiles, this song's lyrics and timing, and a footer. Opens above the notification area and
+     closes when it loses focus. -->
 <Window
     x:Class="Lyricod.TrayPanel"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -61,24 +61,33 @@
                 </StackPanel>
             </Border>
 
-            <!-- The two views, as quick-settings tiles. -->
+            <!-- The three views, as quick-settings tiles. A label too long for its tile takes a second line,
+                 and the tiles grow together. -->
             <Grid ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition />
                     <ColumnDefinition />
+                    <ColumnDefinition />
                 </Grid.ColumnDefinitions>
-                <ToggleButton x:Name="DesktopTile" HorizontalAlignment="Stretch" Height="72" Padding="12,8"
-                              HorizontalContentAlignment="Left" Click="OnDesktopTile">
-                    <StackPanel Spacing="6">
-                        <FontIcon Glyph="&#xE7F4;" FontSize="16" HorizontalAlignment="Left" />
-                        <TextBlock x:Name="DesktopTileText" TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-                </ToggleButton>
-                <ToggleButton x:Name="IslandTile" Grid.Column="1" HorizontalAlignment="Stretch" Height="72" Padding="12,8"
+                <ToggleButton x:Name="IslandTile" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" MinHeight="72" Padding="12,8"
                               HorizontalContentAlignment="Left" Click="OnIslandTile">
                     <StackPanel Spacing="6">
                         <FontIcon Glyph="&#xE8D6;" FontSize="16" HorizontalAlignment="Left" />
-                        <TextBlock x:Name="IslandTileText" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="IslandTileText" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </ToggleButton>
+                <ToggleButton x:Name="LyricsTile" Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" MinHeight="72" Padding="12,8"
+                              HorizontalContentAlignment="Left" Click="OnLyricsTile">
+                    <StackPanel Spacing="6">
+                        <FontIcon Glyph="&#xE8FD;" FontSize="16" HorizontalAlignment="Left" />
+                        <TextBlock x:Name="LyricsTileText" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </ToggleButton>
+                <ToggleButton x:Name="DesktopTile" Grid.Column="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" MinHeight="72" Padding="12,8"
+                              HorizontalContentAlignment="Left" Click="OnDesktopTile">
+                    <StackPanel Spacing="6">
+                        <FontIcon Glyph="&#xE7F4;" FontSize="16" HorizontalAlignment="Left" />
+                        <TextBlock x:Name="DesktopTileText" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </ToggleButton>
             </Grid>
@@ -136,14 +145,9 @@
 
             <!-- Footer. -->
             <Grid Margin="2,0">
-                <StackPanel Orientation="Horizontal" Spacing="4">
-                    <Button x:Name="LyricsWindowButton" Background="Transparent" BorderThickness="0" Padding="9,7" Click="OnLyricsWindow">
-                        <FontIcon Glyph="&#xE8FD;" FontSize="15" />
-                    </Button>
-                    <Button x:Name="SettingsButton" Background="Transparent" BorderThickness="0" Padding="9,7" Click="OnSettings">
-                        <FontIcon Glyph="&#xE713;" FontSize="15" />
-                    </Button>
-                </StackPanel>
+                <Button x:Name="SettingsButton" HorizontalAlignment="Left" Background="Transparent" BorderThickness="0" Padding="9,7" Click="OnSettings">
+                    <FontIcon Glyph="&#xE713;" FontSize="15" />
+                </Button>
                 <Button x:Name="QuitButton" HorizontalAlignment="Right" Background="Transparent" BorderThickness="0" Padding="9,7" Click="OnQuit">
                     <FontIcon Glyph="&#xE7E8;" FontSize="15" />
                 </Button>

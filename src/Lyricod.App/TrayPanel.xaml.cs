@@ -16,8 +16,8 @@ namespace Lyricod;
 
 /// <summary>
 /// The tray icon's panel: now playing, the view tiles, this song's lyrics and timing, and buttons
-/// for the lyrics window, Settings and Quit. It sits above the notification area like Windows' own
-/// flyouts and goes away when it loses focus.
+/// for Settings and Quit. It sits above the notification area like Windows' own flyouts and goes
+/// away when it loses focus.
 /// </summary>
 public sealed partial class TrayPanel : Window
 {
@@ -26,7 +26,7 @@ public sealed partial class TrayPanel : Window
     readonly UpdateChecker _updates;
     readonly PlaybackModel _model;
     readonly Settings _settings;
-    readonly Action _openLyricsWindow, _openSettings, _chooseLyrics, _quit;
+    readonly Action _openSettings, _chooseLyrics, _quit;
 
     /// <summary>What the NetEase tip opens: the sync settings; without this, the guide.</summary>
     public Action? OpenNeteaseSync { get; set; }
@@ -41,7 +41,7 @@ public sealed partial class TrayPanel : Window
     /// <summary>When it last closed: a click on the tray icon that closed it mustn't reopen it.</summary>
     double _hiddenAt;
 
-    public TrayPanel(PlaybackModel model, Settings settings, Action openLyricsWindow, Action openSettings, Action chooseLyrics, Action quit, UpdateChecker updates)
+    public TrayPanel(PlaybackModel model, Settings settings, Action openSettings, Action chooseLyrics, Action quit, UpdateChecker updates)
     {
         InitializeComponent();
         _updates = updates;
@@ -53,7 +53,6 @@ public sealed partial class TrayPanel : Window
         };
         _model = model;
         _settings = settings;
-        _openLyricsWindow = openLyricsWindow;
         _openSettings = openSettings;
         _chooseLyrics = chooseLyrics;
         NeteaseTip.Click += (_, _) =>
@@ -83,17 +82,18 @@ public sealed partial class TrayPanel : Window
         TransportHost.Children.Add(_transport);
         _progress = new ProgressLine(model);
         ProgressHost.Children.Add(_progress);
-        DesktopTileText.Text = L.Get("DesktopLyrics");
         IslandTileText.Text = L.Get("PaneIsland");
+        LyricsTileText.Text = L.Get("LyricsWindowTitle");
+        DesktopTileText.Text = L.Get("DesktopLyrics");
         // A button holding an icon and text has no name of its own for a screen reader.
-        AutomationProperties.SetName(DesktopTile, DesktopTileText.Text);
         AutomationProperties.SetName(IslandTile, IslandTileText.Text);
+        AutomationProperties.SetName(LyricsTile, LyricsTileText.Text);
+        AutomationProperties.SetName(DesktopTile, DesktopTileText.Text);
         LyricsTitle.Text = L.Get("PaneLyrics");
         TimingTitle.Text = L.Get("TimingHeading");
         L.Tip(LyricsRow, "ChooseLyricsTip");
         L.Tip(EarlierButton, "OffsetEarlier");
         L.Tip(LaterButton, "OffsetLater");
-        L.Tip(LyricsWindowButton, "LyricsWindowTitle");
         L.Tip(SettingsButton, "SettingsTip");
         L.Tip(QuitButton, "Quit");
 
@@ -223,8 +223,9 @@ public sealed partial class TrayPanel : Window
             _progress.Update();
             if (_model.IsPlaying && _shown) _progressTimer.Start(); else _progressTimer.Stop();
 
-            DesktopTile.IsChecked = _settings.ShowDesktopLyrics;
             IslandTile.IsChecked = _settings.ShowIsland;
+            LyricsTile.IsChecked = _settings.ShowLyricsWindow;
+            DesktopTile.IsChecked = _settings.ShowDesktopLyrics;
 
             ThisSong.Opacity = track != null ? 1 : 0.5;
             LyricsRow.IsEnabled = EarlierButton.IsEnabled = LaterButton.IsEnabled = track != null;
@@ -280,6 +281,7 @@ public sealed partial class TrayPanel : Window
 
     void OnDesktopTile(object sender, RoutedEventArgs e) => _settings.ShowDesktopLyrics = DesktopTile.IsChecked == true;
     void OnIslandTile(object sender, RoutedEventArgs e) => _settings.ShowIsland = IslandTile.IsChecked == true;
+    void OnLyricsTile(object sender, RoutedEventArgs e) => _settings.ShowLyricsWindow = LyricsTile.IsChecked == true;
     void OnEarlier(object sender, RoutedEventArgs e) => _model.SetSongOffset(Math.Clamp(_model.SongOffset + 0.25, -10, 10));
     void OnLater(object sender, RoutedEventArgs e) => _model.SetSongOffset(Math.Clamp(_model.SongOffset - 0.25, -10, 10));
 
@@ -290,7 +292,6 @@ public sealed partial class TrayPanel : Window
     }
 
     void OnLyricsRow(object sender, RoutedEventArgs e) { Hide(); _chooseLyrics(); }
-    void OnLyricsWindow(object sender, RoutedEventArgs e) { Hide(); _openLyricsWindow(); }
     void OnSettings(object sender, RoutedEventArgs e) { Hide(); _openSettings(); }
     void OnQuit(object sender, RoutedEventArgs e) { Hide(); _quit(); }
 }

@@ -45,6 +45,19 @@ public class SettingsTests
     }
 
     [Fact]
+    public void AFirstRunShowsOnlyTheIslandAndAnOpenLyricsWindowIsRemembered()
+    {
+        var settings = new Lyricod.Settings();
+        Assert.True(settings.ShowIsland);
+        Assert.False(settings.ShowDesktopLyrics);
+        Assert.False(settings.ShowLyricsWindow);
+        settings.ShowLyricsWindow = true;
+        Assert.True(Lyricod.Settings.Read(JsonSerializer.Serialize(settings))!.ShowLyricsWindow);
+        // Saved while the desktop lyrics started on: every value is in the file, so they stay on.
+        Assert.True(Lyricod.Settings.Read("""{"ShowDesktopLyrics":true}""")!.ShowDesktopLyrics);
+    }
+
+    [Fact]
     public void TheLyricsWindowsSpotRoundTripsAndABrokenOneIsLeftOut()
     {
         var settings = new Lyricod.Settings();
