@@ -27,6 +27,9 @@ public class MatchingAndCacheTests
     // As QQ Music and Latin releases mark them.
     [InlineData("STAY (日语)", "lang:ja")]
     [InlineData("歌 (国语)", "lang:zh")]
+    // As Hong Kong releases mark them.
+    [InlineData("天空没有极限 (粤)", "lang:yue")]
+    [InlineData("歌（粵）", "lang:yue")]
     [InlineData("STAY (JP Ver.)", "lang:ja")]
     [InlineData("Song - KR ver", "lang:ko")]
     [InlineData("Song (Eng Version)", "lang:en")]
@@ -51,6 +54,8 @@ public class MatchingAndCacheTests
     [InlineData("日语")]
     [InlineData("Shakr Version")]
     [InlineData("Español")]
+    [InlineData("粤")]
+    [InlineData("帝女花 (粤剧)")]
     public void WordsThatAreNotALanguageMark(string title) => Assert.DoesNotContain(TrackMatcher.Versions(title), v => v.StartsWith("lang:"));
 
     [Fact]
@@ -103,6 +108,20 @@ public class MatchingAndCacheTests
         var playingEnglish = T("Dream lantern (English ver.)", "RADWIMPS", 129.3);
         Assert.True(TrackMatcher.Score(["Dream lantern (English ver.)"], ["RADWIMPS"], 129.3, playingEnglish)
                     > TrackMatcher.Score(["夢灯籠", "Dream lantern"], ["RADWIMPS"], 128.1, playingEnglish));
+    }
+
+    [Fact]
+    public void ABracketedYueIsTheCantoneseVersion()
+    {
+        // Regression: playing "天空没有极限 (粤)" took the Mandarin song, which NetEase lists first: the two tied.
+        var cantonese = T("天空没有极限 (粤)", "G.E.M.邓紫棋", 279);
+        double same = TrackMatcher.Score(["天空没有极限 (粤)"], ["G.E.M.邓紫棋"], 279, cantonese, "I AM GLORIA");
+        Assert.True(same > TrackMatcher.Score(["天空没有极限"], ["G.E.M.邓紫棋"], 279, cantonese, "启示录"));
+        Assert.True(same >= 7);
+        // Playing the Mandarin one: the Cantonese copy loses.
+        var mandarin = T("天空没有极限", "G.E.M.邓紫棋", 279);
+        Assert.True(TrackMatcher.Score(["天空没有极限"], ["G.E.M.邓紫棋"], 279, mandarin, "启示录")
+                    > TrackMatcher.Score(["天空没有极限 (粤)"], ["G.E.M.邓紫棋"], 279, mandarin, "I AM GLORIA"));
     }
 
     [Fact]

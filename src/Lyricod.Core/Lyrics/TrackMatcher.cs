@@ -43,10 +43,10 @@ public static partial class TrackMatcher
     public static IEnumerable<string> Bracketed(string s) => BracketContent().Matches(s).Select(m => m.Groups[1].Value);
 
     // Another language's version: "English ver.", "(Japanese Version)", "English edition", "英文版", "粤语版", QQ Music's
-    // "(日语)", "JP Ver.", "Versión en Inglés", "Versão em Português".
+    // "(日语)", "JP Ver.", "Versión en Inglés", "Versão em Português", Hong Kong releases' "(粤)".
     const string Chinese = "英文|日文|中文|韩文|英语|日语|日本语|韩语|粤语|国语|普通话|华语|闽南语|台语|泰语|西班牙语|西语|法语|德语|意大利语|葡萄牙语|葡语";
     const string Romance = @"ingl[eéê]sa?|espa[nñ]ola?|espanhola?|castellan[oa]|portugu[eéê]sa?|franc[eéê]sa?|italian[oa]|alem[aá]na?|alem[aã]o?|japon[eéê]sa?|corean[oa]";
-    [GeneratedRegex(@"(english|japanese|chinese|mandarin|cantonese|korean|thai|spanish|french|german|italian|portuguese)\s*(ver(sion)?|edition)\b|[\(（\[【]\s*(english|japanese|chinese|mandarin|cantonese|korean|thai|spanish|french|german|italian|portuguese)\s*[\)）\]】]|(" + Chinese + @"|英|日|韩|粤)\s*(版|ver)|[\(（\[【]\s*(" + Chinese + @")\s*[\)）\]】]|\b(jpn?|kr|kor|eng)\s*ver(sion)?\b|\bvers(i[oó]n|[aã]o)\s*(en\s+|em\s+)?(" + Romance + @")(?![\p{L}])|(?<![\p{L}])(" + Romance + @")\s*vers(i[oó]n|[aã]o)\b")]
+    [GeneratedRegex(@"(english|japanese|chinese|mandarin|cantonese|korean|thai|spanish|french|german|italian|portuguese)\s*(ver(sion)?|edition)\b|[\(（\[【]\s*(english|japanese|chinese|mandarin|cantonese|korean|thai|spanish|french|german|italian|portuguese)\s*[\)）\]】]|(" + Chinese + @"|英|日|韩|粤)\s*(版|ver)|[\(（\[【]\s*(" + Chinese + @"|粤)\s*[\)）\]】]|\b(jpn?|kr|kor|eng)\s*ver(sion)?\b|\bvers(i[oó]n|[aã]o)\s*(en\s+|em\s+)?(" + Romance + @")(?![\p{L}])|(?<![\p{L}])(" + Romance + @")\s*vers(i[oó]n|[aã]o)\b")]
     private static partial Regex LanguageVersion();
 
     // An instrument playing the tune is no vocals too; a guitar cover is often sung, so only fingerstyle is.

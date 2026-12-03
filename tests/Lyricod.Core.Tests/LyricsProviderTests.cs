@@ -679,6 +679,17 @@ public class LyricsProviderTests
     }
 
     [Fact]
+    public async Task TheCantoneseCopyComesBeforeTheOneListedFirst()
+    {
+        using var fixture = new Fixture(request => Response(request.RequestUri!.Host == "u.y.qq.com"
+            ? """{"req":{"data":{"body":{"song":{"list":[{"mid":"zh","id":1,"name":"天空没有极限","singer":[{"name":"G.E.M. 邓紫棋"}],"interval":279},{"mid":"yue","id":2,"name":"天空没有极限","title":"天空没有极限 (粤)","singer":[{"name":"G.E.M. 邓紫棋"}],"interval":279}]}}}}}"""
+            : "{}"));
+        var found = await fixture.Provider.QqCandidates("天空没有极限 G.E.M.邓紫棋", new Track { Title = "天空没有极限 (粤)", Artist = "G.E.M.邓紫棋", Duration = 279 }, TestContext.Current.CancellationToken);
+        Assert.Equal(["yue", "zh"], found.Select(c => c.Id.Id));
+        Assert.True(found[0].Score >= 7 && found[1].Score < 7);
+    }
+
+    [Fact]
     public async Task QqResultsAreTitledWithTheirVersion()
     {
         using var fixture = new Fixture(request => Response(request.RequestUri!.Host == "u.y.qq.com"
