@@ -85,11 +85,9 @@ public partial class App : Application
         DisplayPower.Watch(_desktop);
         _island = new IslandWindow(_model, _settings, OpenLyricsWindow, () => OpenSettings());
 
+        // WinUIEx makes a hidden window for the icon, and it takes the keyboard from the window in use.
         nint front = Win32.GetForegroundWindow();
         _tray = new TrayIcon(1, Path.Combine(AppContext.BaseDirectory, "Assets", "Lyricod.ico"), "Lyricod");
-        // WinUIEx makes a hidden window for the icon, and it takes the keyboard: whatever had it gets it back.
-        Win32.GetWindowThreadProcessId(Win32.GetForegroundWindow(), out uint holder);
-        if (holder == (uint)Environment.ProcessId) Win32.SetForegroundWindow(front);
         // Either click opens the panel.
         _panel = new TrayPanel(_model, _settings, () => OpenSettings(), OpenChooseLyrics, Quit, _updates)
         {
@@ -108,20 +106,27 @@ public partial class App : Application
         // After a portable update: everything is up, so the launcher can let the old copy go. If
         // anything above threw, this is never reached and the launcher puts the old copy back.
         Platform.UpdateHealth.SignalStarted();
-        if (_settings.OpenPlayerAtStart && BackgroundStart.ByUser(Environment.GetCommandLineArgs(), Platform.UpdateHealth.Pending)) OpenLastPlayer();
+        bool opened = _settings.OpenPlayerAtStart && BackgroundStart.ByUser(Environment.GetCommandLineArgs(), Platform.UpdateHealth.Pending) && OpenLastPlayer();
+        // A player opened here comes forward only while Lyricod is in front; otherwise whatever had the keyboard gets it back.
+        nint holder = Win32.GetForegroundWindow();
+        Win32.GetWindowThreadProcessId(holder, out uint process);
+        if (!opened && process == (uint)Environment.ProcessId && !Win32.IsWindowVisible(holder)) Win32.SetForegroundWindow(front);
         try { ApplyLyricsWindow(starting: true); }
         catch (Exception e) { Log.Write(e); } // Lyricod carries on without the window
     }
 
-    /// <summary>Opens the player a song was last heard from, unless it's open already.</summary>
-    void OpenLastPlayer()
+    /// <summary>Opens the player a song was last heard from, unless it's open already. Whether it opened one.</summary>
+    bool OpenLastPlayer()
     {
         try
         {
             string id = _settings!.LastPlayerId, path = _settings.LastPlayerPath;
-            if (PlayerApp.Target(id, path) is { } target && !PlayerApp.IsRunning(id, path, _model!.PlayerIds)) PlayerApp.Open(target);
+            if (PlayerApp.Target(id, path) is not { } target || PlayerApp.IsRunning(id, path, _model!.PlayerIds)) return false;
+            PlayerApp.Open(target);
+            return true;
         }
         catch (Exception e) { Log.Write(e); } // Lyricod carries on without the player
+        return false;
     }
 
     static string Trim(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
