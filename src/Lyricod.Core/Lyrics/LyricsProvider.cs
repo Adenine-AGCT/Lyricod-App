@@ -53,11 +53,13 @@ public sealed partial class LyricsProvider
             search.Observe(cachedRaw.MatchScore);
             cached.Saved = true;
             if (!search.AutomaticLookupAllowed || pinned != null || !NeedsWordCheck(cachedRaw, cached) || !WordCheckDue(file)) return cached;
-            onCached?.Invoke(cached);
-            ct.ThrowIfCancellationRequested();
             // Searched as the reading that found it; saved without one (before readings, or by a music player
             // with the same title), as the track was searched then.
             var song = cachedRaw.Reading is { } r && r >= 0 && r < readings.Count ? readings[r] : search.Prepare(track);
+            // Only the database can better these, and it is looked through here: most songs then ask nobody.
+            if (!OtherPlatformMayHaveWords(cachedRaw, cached) && !await AmllHasTitle(song, ct)) return cached;
+            onCached?.Invoke(cached);
+            ct.ThrowIfCancellationRequested();
             var words = await WordTimed(await WithAliases(song, ct, allowGuess: search.IsMusicPlayer), cachedRaw, requireTitle: true, ct, search);
             ct.ThrowIfCancellationRequested();
             if (words?.Parse() is not { } upgraded)

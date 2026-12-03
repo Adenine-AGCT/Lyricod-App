@@ -155,12 +155,29 @@ public class AmllProviderTests
     }
 
     [Theory]
-    [InlineData("[00:10.00]About time")] // the same words sung at another time: another recording
-    [InlineData("[00:34.00]Another song altogether")]
-    public async Task ADatabaseCopyOfOtherLyricsIsNotUsed(string lrc)
+    [InlineData("[00:10.00]About time", 120)] // the same words sung at another time: another recording
+    [InlineData("[00:34.00]Another song altogether", 120)]
+    [InlineData("[00:34.00]About time", 30)] // the song ends before the database's line starts: a shorter cut
+    public async Task ADatabaseCopyOfOtherLyricsIsNotUsed(string lrc, double length)
     {
         using var fixture = new Fixture(found: Lrclib($"\"syncedLyrics\":\"{lrc}\""));
-        Assert.Equal("LRCLIB", (await fixture.Provider.GetLyrics(Hello, ct: TestContext.Current.CancellationToken))?.Source);
+        Assert.Equal("LRCLIB", (await fixture.Provider.GetLyrics(Hello with { Duration = length }, ct: TestContext.Current.CancellationToken))?.Source);
+        Assert.Contains(fixture.Requests, r => r.RequestUri!.AbsolutePath.Contains("/raw-lyrics/"));
+    }
+
+    [Fact]
+    public async Task UntimedLyricsTakeADatabaseCopyTimedOnlyByLine()
+    {
+        const string lines = """<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" xmlns:itunes="http://music.apple.com/lyric-ttml-internal"><head><metadata xmlns=""><ttm:agent type="person" xml:id="v1"/></metadata></head><body dur="01:40.000"><div xmlns="" begin="00:34.000" end="00:39.000"><p begin="00:34.000" end="00:39.000" ttm:agent="v1" itunes:key="L1">About time</p></div></body></tt>""";
+        var video = Hello with { Artist = "Singer - Topic" };
+        using var fixture = new Fixture(ttml: lines, found: Lrclib("\"plainLyrics\":\"About time\""));
+        var lyrics = await fixture.Provider.GetLyrics(video, search: new LyricsSearch(false, isBrowser: true), ct: TestContext.Current.CancellationToken);
+        Assert.Equal(new LyricsRef(LyricsSource.Amll, HelloFile), lyrics?.Ref);
+        Assert.True(lyrics!.IsSynced);
+        Assert.False(lyrics.IsWordSynced);
+        // Line-timed lyrics keep theirs: the database's are no better.
+        using var timed = new Fixture(ttml: lines, found: Lrclib());
+        Assert.Equal("LRCLIB", (await timed.Provider.GetLyrics(Hello, ct: TestContext.Current.CancellationToken))?.Source);
     }
 
     [Theory]
@@ -194,6 +211,18 @@ public class AmllProviderTests
     }
 
     [Fact]
+    public async Task SavedLyricsOfASongTheDatabaseLacksAskNobody()
+    {
+        using var fixture = new Fixture(found: Lrclib());
+        fixture.SaveIndex(Row("1700000000001-1-bbbbbbbb.ttml", "Elsewhere", "Singer") + "\n", hoursAgo: 1);
+        Assert.Equal("LRCLIB", (await fixture.Provider.GetLyrics(Hello, ct: TestContext.Current.CancellationToken))?.Source);
+        File.SetLastWriteTimeUtc(fixture.CacheFile, DateTime.UtcNow.AddHours(-25));
+        int before = fixture.Requests.Count, shown = 0;
+        Assert.Equal("LRCLIB", (await fixture.Provider.GetLyrics(Hello, onCached: _ => shown++, ct: TestContext.Current.CancellationToken))?.Source);
+        Assert.Equal((before, 0), (fixture.Requests.Count, shown));
+    }
+
+    [Fact]
     public async Task LyricsChosenByHandStay()
     {
         using var fixture = new Fixture(found: uri => uri.Host == "lrclib.net" && uri.AbsolutePath == "/api/get/9"
@@ -217,13 +246,14 @@ public class AmllProviderTests
         Assert.True(LyricsProvider.SameLyrics(Copy(false, (0, "Sing me a song of a lass that is gone"), (0, "Say, could that lass be I?"), (0, "Merry of soul she sailed on a day"), (0, "Over the sea to Skye")), words));
         // The same words sung later: a live take, another master.
         Assert.False(LyricsProvider.SameLyrics(Copy(true, (12, "Sing me a song of a lass that is gone"), (17, "Say, could that lass be I?"), (22, "Merry of soul she sailed on a day"), (27, "Over the sea to Skye")), words));
+        // A whole line later, each line starts where the one after it does in the other copy.
+        Assert.False(LyricsProvider.SameLyrics(Copy(true, (15, "Sing me a song of a lass that is gone"), (20, "Say, could that lass be I?"), (25, "Merry of soul she sailed on a day"), (30, "Over the sea to Skye")), words));
         // Half the song, in either copy.
         var half = Copy(true, (10, "Sing me a song of a lass that is gone"), (15, "Say, could that lass be I?"));
         Assert.False(LyricsProvider.SameLyrics(half, words));
         Assert.False(LyricsProvider.SameLyrics(words, half));
         // Other words over the same music.
         Assert.False(LyricsProvider.SameLyrics(Copy(true, (10, "Chante-moi la chanson d'une fille partie"), (15, "Dis, serait-ce moi ?"), (20, "L'âme joyeuse elle a pris la mer"), (25, "Vers l'île de Skye")), words));
-        Assert.False(LyricsProvider.SameLyrics(Copy(true, (10, "啦")), Copy(true, (10, "啦"))));
     }
 
     [Theory]

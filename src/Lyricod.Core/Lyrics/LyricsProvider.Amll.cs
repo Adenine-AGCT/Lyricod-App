@@ -241,8 +241,12 @@ public sealed partial class LyricsProvider
     /// is the playing one by name ("Ari" is not "MARiA").
     /// </summary>
     static bool AmllNamed(AmllEntry e, Track track) =>
-        e.WholeTitles.Overlaps(new[] { track.Title }.Concat(track.TitleAliases).Select(Whole))
-        && e.WholeArtists.Overlaps(ArtistNames(track.Artist).Concat(track.ArtistAliases.Select(Whole)));
+        AmllTitled(e, track) && e.WholeArtists.Overlaps(ArtistNames(track.Artist).Concat(track.ArtistAliases.Select(Whole)));
+
+    static bool AmllTitled(AmllEntry e, Track track) => e.WholeTitles.Overlaps(new[] { track.Title }.Concat(track.TitleAliases).Select(Whole));
+
+    /// <summary>Whether the database has any song of this title: saved lyrics it could replace are worth a check.</summary>
+    async Task<bool> AmllHasTitle(Track track, CancellationToken ct) => (await AmllIndex(ct).ConfigureAwait(false)).Any(e => AmllTitled(e, track));
 
     /// <summary>
     /// Whether an entry is surely the playing song, as the other sources can't be sure without a
@@ -297,9 +301,10 @@ public sealed partial class LyricsProvider
 
     /// <summary>
     /// The database's copy of lyrics another source has without word timing: an entry that is the
-    /// playing song by name, better timed, and with the same lyrics (<see cref="SameLyrics"/>), which
-    /// tell the recording as a length would. It takes the place of <paramref name="raw"/>, accepted as
-    /// that was. Null too when it would cost a translation.
+    /// playing song by name, better timed, within the song's length, and with the same lyrics
+    /// (<see cref="SameLyrics"/>): where those are timed, they tell the recording as a length would.
+    /// It takes the place of <paramref name="raw"/>, accepted as that was. Null too when it would
+    /// cost a translation.
     /// </summary>
     async Task<RawLyrics?> AmllWords(Track track, RawLyrics raw, Lyrics found, CancellationToken ct)
     {
@@ -322,27 +327,26 @@ public sealed partial class LyricsProvider
 
     /// <summary>
     /// Whether two copies are the lyrics of one recording: each has most of the other's text, and
-    /// where both are timed, the lines of the one with fewer start where the other's do. Line breaks
-    /// differ between copies, so the text is compared in runs of four characters across them. Over
-    /// 330 pairs of copies: two songs share under a fifth of their runs, a version with other words
+    /// where both are timed, the lines of the one with fewer start where the other's same lines do.
+    /// Line breaks differ between copies, so text is compared in runs of four characters. Over 330
+    /// pairs of copies: two songs share under a fifth of their runs, a version with other words
     /// under half, the same words three quarters or more; and another recording of the same words
-    /// (live, sped up, another master) starts few of its lines within half a second.
+    /// (live, sped up, another master) starts few of its lines within half a second. The lines must
+    /// be the same ones: verses come at even intervals, and a copy a line or two late would land on
+    /// its neighbours' starts.
     /// </summary>
     internal static bool SameLyrics(Lyrics found, Lyrics other)
     {
         static List<(double Start, string Text)> Sung(Lyrics l) =>
             [.. l.Lines.Where(x => !x.IsCredit).Select(x => (x.Start, Whole(x.Text))).Where(x => x.Item2.Length > 0)];
-        static HashSet<string> Runs(List<(double Start, string Text)> lines)
-        {
-            var text = string.Concat(lines.Select(x => x.Text));
-            return [.. Enumerable.Range(0, Math.Max(0, text.Length - 3)).Select(i => text.Substring(i, 4))];
-        }
+        static IEnumerable<string> Runs(string text) => text.Length < 4 ? [text] : Enumerable.Range(0, text.Length - 3).Select(i => text.Substring(i, 4));
         var (a, b) = (Sung(found), Sung(other));
-        var (ra, rb) = (Runs(a), Runs(b));
-        if (ra.Count == 0 || ra.Count(rb.Contains) < 0.7 * Math.Max(ra.Count, rb.Count)) return false;
+        if (a.Count == 0 || b.Count == 0) return false;
+        HashSet<string> ra = [.. Runs(string.Concat(a.Select(x => x.Text)))], rb = [.. Runs(string.Concat(b.Select(x => x.Text)))];
+        if (ra.Count(rb.Contains) < 0.7 * Math.Max(ra.Count, rb.Count)) return false;
         if (!found.IsSynced || !other.IsSynced) return true;
         var (few, many) = a.Count <= b.Count ? (a, b) : (b, a);
-        return few.Count(x => many.Any(y => Math.Abs(y.Start - x.Start) <= 0.5)) >= 0.8 * few.Count;
+        return few.Count(x => many.Any(y => Math.Abs(y.Start - x.Start) <= 0.5 && Runs(x.Text).Intersect(Runs(y.Text)).Any())) >= 0.8 * few.Count;
     }
 
     /// <summary>Null when the lyrics run past the end of the song: another recording.</summary>
