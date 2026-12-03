@@ -12,6 +12,25 @@ public class LyricsProviderTests
     static Track Track() => new() { TrackId = "test", Title = "Hello", Artist = "Singer", Duration = 120, QqSongMid = "qq-song", QqSongId = 42 };
 
     [Fact]
+    public async Task FreshLinesAreVisibleBeforeRequestingWordTiming()
+    {
+        var events = new List<string>();
+        using var fixture = new Fixture(request =>
+        {
+            var uri = request.RequestUri!;
+            if (uri.Host == "u.y.qq.com") events.Add("word check");
+            return Response(uri.AbsolutePath.Contains("cloudsearch") ? NeteaseSong
+                : uri.AbsolutePath.Contains("lyric/v1") ? NeteaseLyrics : "{}");
+        });
+        Lyrics? shown = null;
+        var lyrics = await fixture.Provider.GetLyrics(new Track { Title = "Hello", Artist = "Singer", Duration = 120 },
+            ct: TestContext.Current.CancellationToken, onFirstSynced: lines => { shown = lines; events.Add("first display"); });
+        Assert.Equal("first display", events.First());
+        Assert.Contains("word check", events);
+        Assert.Same(shown, lyrics);
+    }
+
+    [Fact]
     public async Task FailedWordCheckShowsCacheFirstAndIsRetriedNextDay()
     {
         var events = new ConcurrentQueue<string>();

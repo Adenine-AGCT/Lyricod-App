@@ -39,7 +39,8 @@ public sealed partial class LyricsProvider
     /// <param name="pinned">Lyrics the user chose for this track; skips searching.</param>
     /// <param name="onCached">Saved lyrics to show now while a word-by-word copy is looked for; the result
     /// is then this same object unless one was found.</param>
-    public async Task<Lyrics?> GetLyrics(Track track, bool ignoreCache = false, LyricsRef? pinned = null, CancellationToken ct = default, Action<Lyrics>? onCached = null, LyricsSearch? search = null)
+    /// <param name="onFirstSynced">Newly found line timing to show while a better-timed copy is looked for.</param>
+    public async Task<Lyrics?> GetLyrics(Track track, bool ignoreCache = false, LyricsRef? pinned = null, CancellationToken ct = default, Action<Lyrics>? onCached = null, LyricsSearch? search = null, Action<Lyrics>? onFirstSynced = null)
     {
         search ??= new LyricsSearch(isMusicPlayer: true);
         var file = CacheFile(CacheKey(track));
@@ -60,7 +61,7 @@ public sealed partial class LyricsProvider
             if (!OtherPlatformMayHaveWords(cachedRaw, cached) && !await AmllHasTitle(song, ct)) return cached;
             onCached?.Invoke(cached);
             ct.ThrowIfCancellationRequested();
-            var words = await WordTimed(await WithAliases(song, ct, allowGuess: search.IsMusicPlayer), cachedRaw, requireTitle: true, ct, search);
+            var words = await WordTimed(await WithAliases(song, ct, allowGuess: search.IsMusicPlayer), cachedRaw, cached, requireTitle: true, ct, search);
             ct.ThrowIfCancellationRequested();
             if (words?.Parse() is not { } upgraded)
             {
@@ -74,20 +75,22 @@ public sealed partial class LyricsProvider
         }
         if (!search.AutomaticLookupAllowed && pinned == null) return null;
         RawLyrics? raw = null;
+        Lyrics? parsed = null;
         if (pinned != null) raw = await Fetch(pinned, ct);
         else
         {
             // A video's next reading only when the one before finds nothing it can use.
             for (int i = 0; i < readings.Count; i++)
             {
-                raw = await Search(await WithAliases(readings[i], ct, allowGuess: search.IsMusicPlayer), ct, search);
-                if (raw == null || !search.Accepts(raw.MatchScore, raw.TitleMatched)) continue;
+                var song = await WithAliases(readings[i], ct, allowGuess: search.IsMusicPlayer);
+                if (await Search(song, ct, search, onFirstSynced) is not { } result
+                    || !search.Accepts(result.Raw.MatchScore, result.Raw.TitleMatched)) continue;
+                (raw, parsed) = result;
                 if (search.IsBrowser) { raw = raw.Copy(); raw.Reading = i; }
                 break;
             }
         }
-        if (raw == null || pinned == null && !search.Accepts(raw.MatchScore, raw.TitleMatched)
-            || raw.Parse() is not { } parsed) return null;
+        if (raw == null || (parsed ??= raw.Parse()) == null) return null;
         ct.ThrowIfCancellationRequested();
         WriteCache(file, raw);
         return parsed;
@@ -102,11 +105,11 @@ public sealed partial class LyricsProvider
     /// can report the wrong length (QQ Music did), and another song of the artist's with that
     /// length would otherwise win from the first source searched.
     /// </summary>
-    async Task<RawLyrics?> Search(Track track, CancellationToken ct, LyricsSearch search)
+    async Task<(RawLyrics Raw, Lyrics Parsed)?> Search(Track track, CancellationToken ct, LyricsSearch search, Action<Lyrics>? onFirstSynced)
     {
         foreach (bool requireTitle in search.IsMusicPlayer ? new[] { true, false } : new[] { true })
         {
-            RawLyrics? raw = null, untimed = null;
+            (RawLyrics Raw, Lyrics Parsed)? pick = null;
             foreach (var (_, source) in new (LyricsSource Source, Func<Track, bool, CancellationToken, Task<RawLyrics?>> Find)[]
             {
                 (LyricsSource.Netease, (t, r, c) => FromNetease(t, r, c, search)),
@@ -117,11 +120,19 @@ public sealed partial class LyricsProvider
             {
                 var found = await source(track, requireTitle, ct);
                 if (found?.Parse() is not { } candidate) continue;
-                if (candidate.IsSynced) { raw = found; break; }
-                untimed ??= found;
+                if (candidate.IsSynced) { pick = (found, candidate); break; }
+                pick ??= (found, candidate);
             }
-            if (raw != null) return await WordTimed(track, raw, requireTitle, ct, search) ?? raw;
-            if (untimed != null) return await WordTimed(track, untimed, requireTitle, ct, search) ?? untimed;
+            if (pick is not { } first) continue;
+            if (!NeedsWordCheck(first.Raw, first.Parsed)) return first;
+            if (first.Parsed.IsSynced && search.Accepts(first.Raw.MatchScore, first.Raw.TitleMatched))
+            {
+                ct.ThrowIfCancellationRequested();
+                onFirstSynced?.Invoke(first.Parsed);
+                ct.ThrowIfCancellationRequested();
+            }
+            var words = await WordTimed(track, first.Raw, first.Parsed, requireTitle, ct, search);
+            return words?.Parse() is { } upgraded ? (words, upgraded) : first;
         }
         return null;
     }
@@ -146,9 +157,8 @@ public sealed partial class LyricsProvider
     /// that, and for LRCLIB's lyrics and untimed ones, the AMLL TTML DB's copy when its lyrics are
     /// these (<see cref="AmllWords"/>); else null.
     /// </summary>
-    async Task<RawLyrics?> WordTimed(Track track, RawLyrics raw, bool requireTitle, CancellationToken ct, LyricsSearch search)
+    async Task<RawLyrics?> WordTimed(Track track, RawLyrics raw, Lyrics lines, bool requireTitle, CancellationToken ct, LyricsSearch search)
     {
-        if (raw.Parse() is not { } lines || !NeedsWordCheck(raw, lines)) return null;
         if (OtherPlatformMayHaveWords(raw, lines))
         {
             var other = raw.SongRef?.Source == LyricsSource.Netease

@@ -76,27 +76,28 @@ public sealed partial class PlaybackModel
         _ = Task.Run(async () =>
         {
             Lyrics? found = null, early = null;
+            void ShowEarly(Lyrics available)
+            {
+                early = available;
+                try { _romanizer.Fill(available); }
+                catch (Exception e) { LastError = "pronunciation: " + e.Message; }
+                var score = search.BestScore;
+                Post(() =>
+                {
+                    if (cts.IsCancellationRequested || Track?.TrackId != track.TrackId) return;
+                    IsSearching = false;
+                    BestMatchScore = score;
+                    _allLyrics = available;
+                    ApplyDisplayFilters();
+                });
+            }
             try
             {
-                found = await _provider.GetLyrics(track, ignoreCache, pinned, cts.Token, cached =>
-                {
-                    early = cached;
-                    try { _romanizer.Fill(cached); }
-                    catch (Exception e) { LastError = "pronunciation: " + e.Message; }
-                    var score = search.BestScore;
-                    Post(() =>
-                    {
-                        if (cts.IsCancellationRequested || Track?.TrackId != track.TrackId) return;
-                        IsSearching = false;
-                        BestMatchScore = score;
-                        _allLyrics = cached;
-                        ApplyDisplayFilters();
-                    });
-                }, search);
+                found = await _provider.GetLyrics(track, ignoreCache, pinned, cts.Token, ShowEarly, search, onFirstSynced: ShowEarly);
             }
             catch (OperationCanceledException) { return; }
             catch (Exception e) { LastError = "lyrics: " + e.Message; }
-            // The saved copy is already showing, and the check found nothing better (or failed).
+            // The first copy is already showing, and the check found nothing better (or failed).
             if (early != null && (found == null || ReferenceEquals(found, early)))
             {
                 Post(() =>
