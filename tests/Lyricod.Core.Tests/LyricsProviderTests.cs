@@ -241,6 +241,21 @@ public class LyricsProviderTests
     }
 
     [Theory]
+    [InlineData("泡沫 (G.E.M.重生版)", 2)]
+    [InlineData("泡沫", 1)]
+    public async Task OfEquallyGoodResultsTheOneTitledInFullIsTaken(string title, long expected)
+    {
+        // A re-recording a second shorter, listed after the original or before it.
+        const string first = """{"id":1,"name":"泡沫","ar":[{"name":"G.E.M.邓紫棋"}],"dt":259000}""", second = """{"id":2,"name":"泡沫 (G.E.M.重生版)","ar":[{"name":"G.E.M.邓紫棋"}],"dt":258000}""";
+        var songs = "{\"result\":{\"songs\":[" + (expected == 2 ? first + "," + second : second + "," + first) + "]}}";
+        using var fixture = new Fixture(request => Response(request.RequestUri!.AbsolutePath.Contains("cloudsearch") && request.RequestUri.Query.Contains("type=1&") ? songs
+            : request.RequestUri.AbsolutePath.Contains("lyric/v1") ? NeteaseLyrics : "{}"));
+        var lyrics = await fixture.Provider.GetLyrics(new Track { Title = title, Artist = "G.E.M.邓紫棋", Duration = 258.5 }, ct: TestContext.Current.CancellationToken);
+        Assert.Equal(LyricsRef.Netease(expected), lyrics?.Ref);
+        Assert.Equal(8.5, lyrics!.MatchScore);
+    }
+
+    [Theory]
     [InlineData("netease")]
     [InlineData("lrclib-exact")]
     [InlineData("lrclib-search")]

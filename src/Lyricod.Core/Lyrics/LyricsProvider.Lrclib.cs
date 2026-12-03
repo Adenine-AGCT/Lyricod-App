@@ -74,6 +74,6 @@ public sealed partial class LyricsProvider
             var (score, titleMatched) = Rate(tracks, [title], [artist], duration, Str(Field(r, "albumName")));
             list.Add(new LyricsCandidate(new LyricsRef(LyricsSource.Lrclib, key), title, artist, Str(Field(r, "albumName")) ?? "", duration, score, titleMatched));
         }
-        return [.. list.OrderByDescending(c => c.Score)];
+        return Ranked(list, tracks);
     }
 }

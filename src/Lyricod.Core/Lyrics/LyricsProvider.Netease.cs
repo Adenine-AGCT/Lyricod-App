@@ -96,10 +96,10 @@ public sealed partial class LyricsProvider
             return learned.Count > 0 ? track with { TitleAliases = [.. track.TitleAliases, .. learned] } : track;
         }
         tracks = [.. tracks.Select(Learn)];
-        return [.. songs.Select(s =>
+        return Ranked(songs.Select(s =>
             {
                 var (score, titleMatched) = Rate(tracks, s.Titles, s.Artists, s.Duration, s.Album, s.Lead);
                 return new LyricsCandidate(LyricsRef.Netease(s.Id), s.Name, s.Artist, s.Album, s.Duration, score, titleMatched);
-            }).OrderByDescending(c => c.Score)];
+            }), tracks);
     }
 }

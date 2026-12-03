@@ -29,11 +29,11 @@ public sealed partial class LyricsProvider
     {
         var songs = await QqSearch(query, ct);
         if (songs.Count == 0) songs = await QqLegacySearch(query, ct);
-        return [.. songs.Select(s =>
+        return Ranked(songs.Select(s =>
             {
                 var (score, titleMatched) = Rate(tracks, [s.Title], s.Artists, s.Duration, s.Album);
                 return new LyricsCandidate(new LyricsRef(LyricsSource.Qq, s.Mid, s.Id), s.Title, string.Join(", ", s.Artists), s.Album, s.Duration, score, titleMatched);
-            }).OrderByDescending(c => c.Score)];
+            }), tracks);
     }
 
     /// <summary>Looks a song up on QQ Music by title and artist for its exact recording, album and length.</summary>

@@ -199,6 +199,17 @@ public sealed partial class LyricsProvider
         track.RawTitle != null ? VideoTitle.Score(titles, artists, duration, track, album, lead) : TrackMatcher.Score(titles, artists, duration, track, album);
 
     /// <summary>
+    /// Results best first; of equally good ones, those titled as the song is in full come first. A bracket the
+    /// scoring doesn't know can still name another recording: "泡沫 (G.E.M.重生版)" is sung anew, with 泡沫's
+    /// title, artist and length.
+    /// </summary>
+    static List<LyricsCandidate> Ranked(IEnumerable<LyricsCandidate> results, IReadOnlyList<Track> tracks)
+    {
+        var whole = tracks.SelectMany(t => t.TitleAliases.Prepend(t.Title)).Select(Whole).ToHashSet();
+        return [.. results.OrderByDescending(c => c.Score).ThenByDescending(c => whole.Contains(Whole(c.Title)))];
+    }
+
+    /// <summary>
     /// Search results from every source for Choose Lyrics, scored against whichever of <paramref name="songs"/>
     /// (a video's readings, or just the track) each matches best, best first. Among good matches,
     /// <paramref name="preferred"/> sources come first: LRCLIB alone often has a dozen uploads of one song.
