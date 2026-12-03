@@ -404,4 +404,151 @@ public class miletTests
         Assert.True(cover < LyricsSearch.ConfidentScore, $"{title}: cover score {cover}");
         Assert.True(exact > other, $"{title}: exact score {exact}, other song score {other}");
     }
+
+    // Every ordered pair in each family competes, including e.g. Piano Session vs TV size.
+    // Titles and durations come from ReleasedRecordings; the four CD-only edits use the
+    // published whole-second lengths: https://books.rakuten.co.jp/rb/17714212/
+    // and https://books.rakuten.co.jp/rb/18485033/.
+    public static TheoryData<string, string, bool, string> RecordingCompetitions()
+    {
+        string[][] families =
+        [
+            ["Always You", "Always You (5am mix)"],
+            ["Clan", "Clan (5am mix)"],
+            ["Again and Again", "Again and Again (eyes mix)"],
+            ["Anytime Anywhere", "Anytime Anywhere - Piano Session", "Anytime Anywhere - A.Gt Session",
+                "Anytime Anywhere TVサイズ 1stクール", "Anytime Anywhere TVサイズ2ndクール"],
+            ["us", "us -acoustic ver.-", "us - From THE FIRST TAKE"],
+            ["inside you", "inside you - From THE FIRST TAKE"],
+            ["Fly High", "Fly High -Orchestra Ver.-(milet with NHK交響楽団)"],
+            ["Flare", "Flare (FAULHABER & Crazy Donkey Remix) - SACRA BEATS Singles"],
+            ["Trace", "Trace - Short size"],
+            ["The Story of Us", "The Story of Us - Anime size"],
+            ["絆ノ奇跡", "絆ノ奇跡 -Instrumental-", "絆ノ奇跡 -TV ver.-"],
+        ];
+        TheoryData<string, string, bool, string> rows = new();
+        foreach (var family in families)
+        foreach (var wanted in family)
+        foreach (var other in family.Where(v => v != wanted))
+        foreach (var equal in new[] { false, true })
+        foreach (var scenario in new[] { "right-first", "wrong-first", "wrong-only", "next-query", "later-source" })
+        {
+            // An instrumental should never display lyrics. Don't require more searches to find lyrics for it.
+            if (wanted == Instrumental && (scenario is "next-query" or "later-source")) continue;
+            rows.Add(wanted, other, equal, scenario);
+        }
+        return rows;
+    }
+
+    const string Instrumental = "絆ノ奇跡 -Instrumental-";
+
+    sealed record Recording(string Title, int Milliseconds, string[] Artists)
+    {
+        // Instrumental results are real catalog entries but have no sung lyrics to return.
+        public bool HasVocals => Title != Instrumental;
+    }
+
+    static Recording Released(string title)
+    {
+        var row = ReleasedRecordings.Single(row => row.Data.Item1 == title);
+        var (name, milliseconds, credits) = row.Data;
+        return new(name, milliseconds > 0 ? milliseconds : name switch
+        {
+            "Anytime Anywhere TVサイズ 1stクール" or "Anytime Anywhere TVサイズ2ndクール" => 92000,
+            "The Story of Us - Anime size" => 91000,
+            "Trace - Short size" => 94000,
+            _ => throw new InvalidOperationException($"No independently sourced duration for {name}"),
+        }, ["milet", .. credits.Split('|', StringSplitOptions.RemoveEmptyEntries)]);
+    }
+
+    [Theory]
+    [MemberData(nameof(RecordingCompetitions))]
+    public async Task ProviderKeepsRecordingIdentity(string playing, string distractor, bool equalLength, string scenario)
+    {
+        const int rightId = 11, wrongId = 22;
+        var want = Released(playing);
+        var wrong = Released(distractor);
+        if (equalLength) wrong = wrong with { Milliseconds = want.Milliseconds };
+        var track = T(want.Title) with { Duration = want.Milliseconds / 1000.0,
+            Artist = want.Artists[0], ArtistAliases = [.. want.Artists.Skip(1)] };
+        int searches = 0;
+        bool askedLaterSource = false;
+        var fetched = new List<int>();
+        var dir = Path.Combine(Path.GetTempPath(), "lyricod-milet-editions", Guid.NewGuid().ToString("N"));
+        try
+        {
+            // Only transport is stubbed. IDs, query-dependent listings, and timed text are synthetic;
+            // real recording metadata is replayed through the NetEase and LRCLIB adapters.
+            using var handler = new StubHandler(request =>
+            {
+                var uri = request.RequestUri!;
+                if (uri.Host == "music.163.com" && uri.AbsolutePath.Contains("cloudsearch", StringComparison.Ordinal)
+                    && uri.Query.Contains("type=1&", StringComparison.Ordinal))
+                {
+                    searches++;
+                    (int Id, Recording Song)[] available = scenario switch
+                    {
+                        "right-first" => [(rightId, want), (wrongId, wrong)],
+                        "wrong-first" => [(wrongId, wrong), (rightId, want)],
+                        "next-query" when searches > 1 => [(rightId, want)],
+                        _ => [(wrongId, wrong)],
+                    };
+                    return Json(new { result = new { songs = available.Select(row => new
+                    {
+                        id = row.Id, name = row.Song.Title, dt = row.Song.Milliseconds,
+                        ar = row.Song.Artists.Select(name => new { name }),
+                    }) } });
+                }
+                if (uri.Host == "interface3.music.163.com" && uri.AbsolutePath.EndsWith("/lyric/v1", StringComparison.Ordinal))
+                {
+                    int id = uri.Query.Contains($"id={rightId}&", StringComparison.Ordinal) ? rightId
+                        : uri.Query.Contains($"id={wrongId}&", StringComparison.Ordinal) ? wrongId : 0;
+                    if (id == 0) return new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
+                    fetched.Add(id);
+                    var song = id == rightId ? want : wrong;
+                    if (!song.HasVocals) return Json(new { });
+                    // Word timing keeps an already selected result from starting a separate timing-upgrade lookup.
+                    return Json(new { yrc = new { lyric = $"[1000,1000](1000,500,0)Token(1500,500,0){id}" } });
+                }
+                if (uri.Host == "lrclib.net" && uri.AbsolutePath == "/api/get")
+                {
+                    askedLaterSource = true;
+                    if (scenario == "later-source" && want.HasVocals)
+                        return Json(new { id = rightId, trackName = want.Title, artistName = want.Artists[0],
+                            duration = want.Milliseconds / 1000.0, syncedLyrics = "[00:01.00]Right recording" });
+                }
+                return new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
+            });
+            var provider = new LyricsProvider(dir, "test", handler);
+            var ct = TestContext.Current.CancellationToken;
+            var result = await provider.GetLyrics(track, search: new LyricsSearch(isMusicPlayer: true), ct: ct);
+            LyricsRef? expected = scenario == "wrong-only" || !want.HasVocals ? null
+                : scenario == "later-source" ? new LyricsRef(LyricsSource.Lrclib, rightId.ToString())
+                : LyricsRef.Netease(rightId);
+            // Include the route so a false early stop is distinguishable from a wrong final ranking.
+            Assert.True(result?.Ref == expected,
+                $"Expected {expected?.ToString() ?? "no lyrics"}, got {result?.Ref?.ToString() ?? "no lyrics"}; " +
+                $"NetEase queries={searches}, fetched=[{string.Join(", ", fetched)}], LRCLIB={askedLaterSource}");
+            if (want.HasVocals) Assert.True(searches >= 1, "The automatic search must actually reach the provider fixture.");
+            if (scenario == "next-query")
+                Assert.True(searches >= 2, "The first query contained only the wrong recording.");
+            if (scenario == "later-source")
+                Assert.True(askedLaterSource, "A wrong recording at NetEase must not short-circuit the later source.");
+            if (!want.HasVocals && (scenario is "right-first" or "wrong-first"))
+            {
+                var candidates = await provider.NeteaseCandidates("instrumental ranking", track, ct);
+                Assert.Equal(LyricsRef.Netease(rightId), candidates.First().Id);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+
+        static HttpResponseMessage Json(object body) => new(System.Net.HttpStatusCode.OK)
+        {
+            Content = new StringContent(System.Text.Json.JsonSerializer.Serialize(body),
+                System.Text.Encoding.UTF8, "application/json"),
+        };
+    }
 }
