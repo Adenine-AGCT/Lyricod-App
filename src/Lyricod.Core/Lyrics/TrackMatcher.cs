@@ -167,8 +167,19 @@ public static partial class TrackMatcher
     /// <summary>Whether any of <paramref name="artists"/> is the playing artist, under any of their names.</summary>
     public static bool ArtistMatches(IEnumerable<string> artists, Track track)
     {
-        var playing = new[] { track.Artist }.Concat(track.ArtistAliases).Select(Normalize).Where(s => s.Length > 0).ToList();
-        return artists.Any(a => Normalize(a) is { Length: > 0 } n && playing.Any(p => p.Contains(n) || n.Contains(p)));
+        var playing = new[] { track.Artist }.Concat(track.ArtistAliases)
+            .Select(name => (Name: name, Key: Normalize(name))).Where(p => p.Key.Length > 0).ToList();
+        return artists.Any(name => Normalize(name) is { Length: > 0 } key && playing.Any(p =>
+            p.Key.Length >= key.Length ? ContainsArtist(p.Name, p.Key, key) : ContainsArtist(name, key, p.Key)));
+    }
+
+    static bool ContainsArtist(string credit, string creditKey, string nameKey)
+    {
+        if (creditKey == nameKey) return true;
+        if (!creditKey.Contains(nameKey)) return false;
+        // One or two Latin letters often occur inside an unrelated artist's name.
+        if (nameKey.Length > 2 || !nameKey.All(char.IsAsciiLetter)) return true;
+        return credit.Split(['/', '／', ';']).SelectMany(VideoTitle.Names).Any(name => Normalize(name) == nameKey);
     }
 
     /// <summary>The playing title, its bracketed parts and its learned other titles, normalised.</summary>

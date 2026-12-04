@@ -6,6 +6,19 @@ public class MatchingAndCacheTests
 {
     static Track T(string title, string artist, double duration) => new() { TrackId = "x", Title = title, Artist = artist, Duration = duration };
 
+    [Theory]
+    [InlineData("Zhou Shen", "en（王翊恩）", false)]
+    [InlineData("Rae", "A", false)]
+    [InlineData("IU", "IU", true)]
+    [InlineData("Guest / IU", "IU", true)]
+    [InlineData("Guest feat. IU", "IU", true)]
+    [InlineData("아이유 IU", "IU", true)]
+    public void ShortArtistNameMatchesAWholeCredit(string playing, string offered, bool expected)
+    {
+        Assert.Equal(expected, TrackMatcher.ArtistMatches([offered], T("Song", playing, 240)));
+        Assert.Equal(expected, TrackMatcher.ArtistMatches([playing], T("Song", offered, 240)));
+    }
+
     [Fact]
     public void MatcherPrefersSameDuration()
     {
