@@ -18,14 +18,19 @@ public static partial class TrackMatcher
     /// <summary>Traditional → Simplified Chinese (幹 = 干), lower case, no bracketed suffixes, letters and digits only.</summary>
     public static string Normalize(string s)
     {
-        s = WordsHelper.ToSimplifiedChinese(s).ToLowerInvariant();
+        s = (Ascii.IsValid(s) ? s : WordsHelper.ToSimplifiedChinese(s)).ToLowerInvariant();
         // Drop bracketed suffixes: "(Live)", "（伴奏）", "[Remastered]", "- 2011 Remaster".
         s = BracketedPart().Replace(s, "");
         int dash = s.IndexOf(" - ", StringComparison.Ordinal);
         if (dash >= 0) s = s[..dash];
+        if (s.All(char.IsAsciiLetterOrDigit)) return s;
         var sb = new StringBuilder(s.Length);
+        int offset = 0;
         foreach (var r in s.EnumerateRunes())
-            if (IsAlphanumeric(r)) sb.Append(r.ToString());
+        {
+            if (IsAlphanumeric(r)) sb.Append(s, offset, r.Utf16SequenceLength);
+            offset += r.Utf16SequenceLength;
+        }
         return sb.ToString();
     }
 
