@@ -9,6 +9,7 @@ public class MatchingAndCacheTests
     [Theory]
     [InlineData("North (Live)", "South (Live)", false)]
     [InlineData("North (Summer in the City)", "South (Summer in the City)", false)]
+    [InlineData("42 (Summer in the City)", "North (Summer in the City)", false)]
     [InlineData("(Intro)", "(Intro)", true)]
     [InlineData("North (Long Live)", "Long Live", true)]
     [InlineData("North (Live at the Hall)", "South (Live at the Hall)", false)]

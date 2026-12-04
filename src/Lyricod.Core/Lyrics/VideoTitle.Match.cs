@@ -50,16 +50,15 @@ public static partial class VideoTitle
         // What the video shows of its own: its title and other names, its brackets, and what follows a " - ".
         string[] own = [track.Title, track.RawTitle ?? ""];
         var shown = own.SelectMany(Bracketed).Concat(own.Select(t => t.Contains(" - ") ? t[(t.IndexOf(" - ", StringComparison.Ordinal) + 3)..] : ""))
-            .Select(TrackMatcher.Letters).Concat(own.Concat(track.TitleAliases).Select(TrackMatcher.Normalize)).Where(t => t.Length > 0).ToHashSet();
+            .Select(TrackMatcher.Letters).Concat(own.Concat(track.TitleAliases).Select(TrackMatcher.TitleKey)).Where(t => t.Length > 0).ToHashSet();
         var playing = Notes(own, null, afterDash: false);
         var offered = Notes(titleList, shown, afterDash: true);
         offered.UnionWith(TrackMatcher.Versions(album ?? "").Where(v => v.StartsWith("lang:", StringComparison.Ordinal)));
         if (clip || !Credited(lead ?? artistList.Take(1), track) || !playing.SetEquals(offered)) return (Math.Min(score, Unsure), titleMatched);
         // The title itself, or the name a result gives beside it in another script ("봄날 (Spring Day)"): not a
         // bracketed note ("Tour Diary (Paris)" isn't Paris, "Commentary (Lover)" isn't Lover).
-        var names = titleList.SelectMany(t => TrackMatcher.BracketedTitles(t).Where(b => Script(b) != Script(TrackMatcher.BareTitle(t))).Append(t))
-            .Select(TrackMatcher.Normalize).ToHashSet();
-        if (track.ArtistFromTitle && new[] { track.Title }.Concat(track.TitleAliases).Select(TrackMatcher.Normalize).Any(t => t.Length > 0 && names.Contains(t)))
+        if (track.ArtistFromTitle && track.TitleAliases.Prepend(track.Title).Select(TrackMatcher.TitleKey)
+            .Intersect(TrackMatcher.VideoTitleKeys(titleList)).Any())
             return (7 + (lengths ? 15 / (10 + Math.Abs(duration - track.Duration)) : 0), titleMatched);
         // By the channel alone, the lengths have to agree too: without both there is nothing to go by.
         return (lengths ? score : Math.Min(score, Unsure), titleMatched);

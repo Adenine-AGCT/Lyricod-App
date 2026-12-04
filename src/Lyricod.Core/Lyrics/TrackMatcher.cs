@@ -66,7 +66,7 @@ public static partial class TrackMatcher
         .Select(note => Alphanumeric(note.Replace("version", "ver")));
 
     /// <summary>Parenthetical names a source may use as the song title. Recording labels belong to the version comparison.</summary>
-    internal static IEnumerable<string> BracketedTitles(string title)
+    static IEnumerable<string> BracketedTitles(string title)
     {
         title = title.Trim();
         foreach (Match m in BracketContent().Matches(title))
@@ -323,15 +323,11 @@ public static partial class TrackMatcher
         return Alphanumeric(bare);
     }
 
-    // VideoTitle recognizes East Asian scripts. Outside those, a Latin name is recognizable;
-    // two other names cannot be presumed to use the same script.
-    static int TitleScript(string name)
-    {
-        int script = VideoTitle.Script(name);
-        return script != 0 || LatinOnly(name) ? script : -1;
-    }
+    // A translated name needs two distinguishable writing systems. Digits alone give neither.
+    static bool DifferentTitleScripts(string a, string b) =>
+        a.Any(char.IsLetter) && b.Any(char.IsLetter) && (VideoTitle.Script(a) != VideoTitle.Script(b) || LatinOnly(a) != LatinOnly(b));
 
-    readonly record struct TitleName(string Text, string Key, int? ParentScript = null, bool Credit = false);
+    readonly record struct TitleName(string Text, string Key, string? Parent = null, bool Credit = false);
 
     static IEnumerable<TitleName> TitleNames(IEnumerable<string> titles)
     {
@@ -343,12 +339,16 @@ public static partial class TrackMatcher
             {
                 var noteKey = TitleKey(note);
                 if (noteKey.Length == 0) continue;
-                int? parent = key.Length > 0 ? TitleScript(key) : null;
-                bool credit = VideoTitle.Names().IsMatch(SimplifiedLower(note)) && parent == TitleScript(noteKey);
+                string? parent = key.Length > 0 ? key : null;
+                bool credit = parent != null && VideoTitle.Names().IsMatch(SimplifiedLower(note)) && !DifferentTitleScripts(parent, noteKey);
                 yield return new(note, noteKey, parent, credit);
             }
         }
     }
+
+    // A video can name a track directly or through a translation supplied beside it.
+    internal static IEnumerable<string> VideoTitleKeys(IEnumerable<string> titles) =>
+        TitleNames(titles).Where(n => n.Parent == null || DifferentTitleScripts(n.Parent, n.Key)).Select(n => n.Key);
 
     static IEnumerable<TitleName> PlayingTitles(Track track) => TitleNames(track.TitleAliases.Prepend(track.Title));
 
@@ -371,8 +371,8 @@ public static partial class TrackMatcher
             {
                 bool exact = w.Key == o.Key;
                 // A literal title can confirm a phrase that also reads as a credit.
-                if (exact && (w.ParentScript == null || o.ParentScript == null)) return 3;
-                if (w.Credit || o.Credit || w.ParentScript is >= 0 && w.ParentScript == o.ParentScript) continue;
+                if (exact && (w.Parent == null || o.Parent == null)) return 3;
+                if (w.Credit || o.Credit || w.Parent != null && o.Parent != null && !DifferentTitleScripts(w.Parent, o.Parent)) continue;
                 if (exact) return 3;
                 if (best == 0 && (w.Key.Contains(o.Key) || o.Key.Contains(w.Key) || SoundsAlike(w.Text, o.Text))) best = 1.5;
             }
@@ -383,8 +383,8 @@ public static partial class TrackMatcher
     {
         var editions = EditionKeys(playing).ToHashSet();
         if (editions.Count == 0) return false;
-        int script = TitleScript(TitleKey(playing));
-        return offered.Any(t => TitleScript(TitleKey(t)) != script && editions.Overlaps(EditionKeys(t)));
+        var main = TitleKey(playing);
+        return offered.Any(t => DifferentTitleScripts(main, TitleKey(t)) && editions.Overlaps(EditionKeys(t)));
     }
 
     /// <param name="album">The result's album: "English edition" marks a version too.</param>

@@ -247,7 +247,7 @@ public class LyricsProviderTests
     [InlineData("組曲 — 春の歌", "組曲 — 秋の歌")]
     public async Task DifferentSongNamesDoNotTeachOneAnothersTranslations(string playing, string offered)
     {
-        var songs = System.Text.Json.JsonSerializer.Serialize(new { result = new { songs = new[]
+        var songs = JsonSerializer.Serialize(new { result = new { songs = new[]
         {
             new { id = 1, name = offered, tns = new[] { "Autumn Song" }, ar = new[] { new { name = "Singer" } }, dt = 128000 },
             new { id = 2, name = "Autumn Song", tns = Array.Empty<string>(), ar = new[] { new { name = "Singer" } }, dt = 128000 },
