@@ -18,11 +18,18 @@ public static partial class TrackMatcher
     /// <summary>Traditional → Simplified Chinese (幹 = 干), lower case, no bracketed suffixes, letters and digits only.</summary>
     public static string Normalize(string s)
     {
-        s = (Ascii.IsValid(s) ? s : WordsHelper.ToSimplifiedChinese(s)).ToLowerInvariant();
+        s = SimplifiedLower(s);
         // Drop bracketed suffixes: "(Live)", "（伴奏）", "[Remastered]", "- 2011 Remaster".
         s = BracketedPart().Replace(s, "");
         int dash = s.IndexOf(" - ", StringComparison.Ordinal);
         if (dash >= 0) s = s[..dash];
+        return Alphanumeric(s);
+    }
+
+    static string SimplifiedLower(string s) => (Ascii.IsValid(s) ? s : WordsHelper.ToSimplifiedChinese(s)).ToLowerInvariant();
+
+    static string Alphanumeric(string s)
+    {
         if (s.All(char.IsAsciiLetterOrDigit)) return s;
         var sb = new StringBuilder(s.Length);
         int offset = 0;
@@ -83,8 +90,7 @@ public static partial class TrackMatcher
     private static partial Regex ScriptEdge();
 
     /// <summary>All of a text's letters and digits, Traditional as Simplified: unlike <see cref="Normalize"/>, brackets and suffixes too.</summary>
-    internal static string Letters(string s) => string.Concat(WordsHelper.ToSimplifiedChinese(s).ToLowerInvariant().EnumerateRunes()
-        .Where(IsAlphanumeric).Select(r => r.ToString()));
+    internal static string Letters(string s) => Alphanumeric(SimplifiedLower(s));
 
     /// <summary>One name for a take however it is written: "现场" and "Tour" are "live".</summary>
     static string TakeKind(string word) => word switch
