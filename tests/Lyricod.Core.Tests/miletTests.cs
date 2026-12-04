@@ -344,10 +344,10 @@ public class miletTests
         { "Masterpiece", 271973, "" },
         { "Christmas Eve", 252680, "" },
         { "Perfect blue", 265840, "" },
-        // Sunny: https://www.sonymusic.co.jp/artist/milet_music/discography/SECL-3343
-        { "Sunny - A.Gt Session", 0, "" },
-        { "Sunny - Anime size", 0, "" },
-        { "Sunny - Instrumental", 0, "" },
+        // CD track list and whole-second durations: https://books.rakuten.co.jp/rb/18649790/
+        { SunnyAcoustic, 225000, "" },
+        { SunnyAnime, 93000, "" },
+        { SunnyInstrumental, 215000, "" },
         // We All Lie: https://www.sonymusic.co.jp/artist/milet_music/discography/SEXX02673B01A
         { "We All Lie", 197700, "" },
         // My Voice, My Life: https://www.sonymusic.co.jp/artist/milet_music/discography/SEXX03330B01A
@@ -406,7 +406,7 @@ public class miletTests
     }
 
     // Every ordered pair in each family competes, including e.g. Piano Session vs TV size.
-    // Titles and durations come from ReleasedRecordings; the four CD-only edits use the
+    // Titles and durations come from ReleasedRecordings; CD-only edits use the
     // published whole-second lengths: https://books.rakuten.co.jp/rb/17714212/
     // and https://books.rakuten.co.jp/rb/18485033/.
     public static TheoryData<string, string, bool, string> RecordingCompetitions()
@@ -425,6 +425,7 @@ public class miletTests
             ["Trace", "Trace - Short size"],
             ["The Story of Us", "The Story of Us - Anime size"],
             ["絆ノ奇跡", "絆ノ奇跡 -Instrumental-", "絆ノ奇跡 -TV ver.-"],
+            SunnyRecordings,
         ];
         TheoryData<string, string, bool, string> rows = new();
         foreach (var family in families)
@@ -434,18 +435,25 @@ public class miletTests
         foreach (var scenario in new[] { "right-first", "wrong-first", "wrong-only", "next-query", "later-source" })
         {
             // An instrumental should never display lyrics. Don't require more searches to find lyrics for it.
-            if (wanted == Instrumental && (scenario is "next-query" or "later-source")) continue;
+            if (IsInstrumental(wanted) && (scenario is "next-query" or "later-source")) continue;
             rows.Add(wanted, other, equal, scenario);
         }
         return rows;
     }
 
-    const string Instrumental = "絆ノ奇跡 -Instrumental-";
+    const string SunnyAcoustic = "Sunny - A.Gt Session";
+    const string SunnyAnime = "Sunny - Anime size";
+    const string SunnyInstrumental = "Sunny - Instrumental";
+    static readonly string[] SunnyRecordings = ["Sunny", SunnyAcoustic, SunnyAnime, SunnyInstrumental];
+
+    static bool IsInstrumental(string title) =>
+        title.TrimEnd(' ', '-').EndsWith("-Instrumental", StringComparison.OrdinalIgnoreCase)
+        || title.EndsWith("- Instrumental", StringComparison.OrdinalIgnoreCase);
 
     sealed record Recording(string Title, int Milliseconds, string[] Artists)
     {
         // Instrumental results are real catalog entries but have no sung lyrics to return.
-        public bool HasVocals => Title != Instrumental;
+        public bool HasVocals => !IsInstrumental(Title);
     }
 
     static Recording Released(string title)
@@ -463,14 +471,63 @@ public class miletTests
 
     [Theory]
     [MemberData(nameof(RecordingCompetitions))]
-    public async Task ProviderKeepsRecordingIdentity(string playing, string distractor, bool equalLength, string scenario)
+    public Task ProviderKeepsRecordingIdentity(string playing, string distractor, bool equalLength, string scenario)
     {
-        const int rightId = 11, wrongId = 22;
         var want = Released(playing);
         var wrong = Released(distractor);
         if (equalLength) wrong = wrong with { Milliseconds = want.Milliseconds };
         var track = T(want.Title) with { Duration = want.Milliseconds / 1000.0,
             Artist = want.Artists[0], ArtistAliases = [.. want.Artists.Skip(1)] };
+        return CheckProviderRecording(track, new LyricsSearch(isMusicPlayer: true), want, [wrong], scenario);
+    }
+
+    public static TheoryData<string, string, string, int, string, string, string> OfficialSunnyVideoCases()
+    {
+        // YouTube watch-page durations. The Bilibili official upload uses the same
+        // MV duration as an assumption, not a verified measurement of that upload.
+        (string Id, string Raw, string Channel, int Seconds, string Expected)[] videos =
+        [
+            ("TDWk1aGTvDY", "milet「Sunny」MUSIC VIDEO (TVアニメ『ふつつかな悪女ではございますが ～雛宮蝶鼠とりかえ伝～』オープニングテーマ)",
+                OfficialChannel, 221, "Sunny"),
+            ("LshSTzPWdLk", "TVアニメ『ふつつかな悪女ではございますが ～雛宮蝶鼠とりかえ伝～』ノンクレジットオープニングムービー／オープニングテーマ：milet「Sunny」",
+                "TOHO animation チャンネル", 91, SunnyAnime),
+            ("sxqDXLXquWE", "Sunny", "milet - Topic", 214, "Sunny"),
+            ("BV1zDNJ6BE7c", "milet「Sunny」官方MV (TV动画『虽然我是不完美恶女 雏宫蝶鼠替换传』OP)",
+                "milet_music", 221, "Sunny"),
+        ];
+        TheoryData<string, string, string, int, string, string, string> rows = new();
+        foreach (var (id, raw, channel, seconds, expected) in videos)
+        {
+            rows.Add(id, raw, channel, seconds, expected, "right-first", "");
+            rows.Add(id, raw, channel, seconds, expected, "wrong-first", "");
+            foreach (var other in SunnyRecordings.Where(title => title != expected))
+                rows.Add(id, raw, channel, seconds, expected, "wrong-only", other);
+        }
+        return rows;
+    }
+
+    [Theory]
+    [MemberData(nameof(OfficialSunnyVideoCases))]
+    public Task OfficialSunnyVideosSelectTheRightRecording(string id, string raw, string channel,
+        int seconds, string playing, string scenario, string distractor)
+    {
+        // The real browser pipeline must parse the site's unedited title and channel before
+        // contacting a provider; don't pass a pre-resolved song title or version as the query.
+        var track = T(raw) with { TrackId = id, Artist = channel, Duration = seconds };
+        var wrong = scenario == "wrong-only"
+            ? [Released(distractor)]
+            : SunnyRecordings.Where(title => title != playing).Select(Released).ToArray();
+        return CheckProviderRecording(track, new LyricsSearch(isMusicPlayer: false, isBrowser: true),
+            Released(playing), wrong, scenario);
+    }
+
+    static async Task CheckProviderRecording(Track track, LyricsSearch search, Recording want,
+        Recording[] wrong, string scenario)
+    {
+        const int rightId = 11;
+        (int Id, Recording Song) correct = (rightId, want);
+        var distractors = wrong.Select((song, i) => (Id: 22 + i, Song: song)).ToArray();
+        var songs = distractors.Append(correct).ToDictionary(entry => entry.Id, entry => entry.Song);
         int searches = 0;
         bool askedLaterSource = false;
         var fetched = new List<int>();
@@ -488,10 +545,10 @@ public class miletTests
                     searches++;
                     (int Id, Recording Song)[] available = scenario switch
                     {
-                        "right-first" => [(rightId, want), (wrongId, wrong)],
-                        "wrong-first" => [(wrongId, wrong), (rightId, want)],
-                        "next-query" when searches > 1 => [(rightId, want)],
-                        _ => [(wrongId, wrong)],
+                        "right-first" => [correct, .. distractors],
+                        "wrong-first" => [.. distractors, correct],
+                        "next-query" when searches > 1 => [correct],
+                        _ => distractors,
                     };
                     return Json(new { result = new { songs = available.Select(row => new
                     {
@@ -501,11 +558,9 @@ public class miletTests
                 }
                 if (uri.Host == "interface3.music.163.com" && uri.AbsolutePath.EndsWith("/lyric/v1", StringComparison.Ordinal))
                 {
-                    int id = uri.Query.Contains($"id={rightId}&", StringComparison.Ordinal) ? rightId
-                        : uri.Query.Contains($"id={wrongId}&", StringComparison.Ordinal) ? wrongId : 0;
-                    if (id == 0) return new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
+                    int id = songs.Keys.FirstOrDefault(id => uri.Query.Contains($"id={id}&", StringComparison.Ordinal));
+                    if (!songs.TryGetValue(id, out var song)) return new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
                     fetched.Add(id);
-                    var song = id == rightId ? want : wrong;
                     if (!song.HasVocals) return Json(new { });
                     // Word timing keeps an already selected result from starting a separate timing-upgrade lookup.
                     return Json(new { yrc = new { lyric = $"[1000,1000](1000,500,0)Token(1500,500,0){id}" } });
@@ -521,14 +576,15 @@ public class miletTests
             });
             var provider = new LyricsProvider(dir, "test", handler);
             var ct = TestContext.Current.CancellationToken;
-            var result = await provider.GetLyrics(track, search: new LyricsSearch(isMusicPlayer: true), ct: ct);
+            var result = await provider.GetLyrics(track, search: search, ct: ct);
             LyricsRef? expected = scenario == "wrong-only" || !want.HasVocals ? null
                 : scenario == "later-source" ? new LyricsRef(LyricsSource.Lrclib, rightId.ToString())
                 : LyricsRef.Netease(rightId);
             // Include the route so a false early stop is distinguishable from a wrong final ranking.
             Assert.True(result?.Ref == expected,
                 $"Expected {expected?.ToString() ?? "no lyrics"}, got {result?.Ref?.ToString() ?? "no lyrics"}; " +
-                $"NetEase queries={searches}, fetched=[{string.Join(", ", fetched)}], LRCLIB={askedLaterSource}");
+                $"NetEase queries={searches}, fetched=[{string.Join(", ", fetched)}], LRCLIB={askedLaterSource}" +
+                (search.IsBrowser ? $"; read={string.Join(" | ", search.Readings(track).Select(r => $"{r.Title} / {r.Artist}"))}" : ""));
             if (want.HasVocals) Assert.True(searches >= 1, "The automatic search must actually reach the provider fixture.");
             if (scenario == "next-query")
                 Assert.True(searches >= 2, "The first query contained only the wrong recording.");
