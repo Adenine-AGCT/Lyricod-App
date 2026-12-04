@@ -110,7 +110,8 @@ public sealed partial class LyricsProvider
         foreach (bool requireTitle in search.IsMusicPlayer ? new[] { true, false } : new[] { true })
         {
             (RawLyrics Raw, Lyrics Parsed)? pick = null;
-            foreach (var (_, source) in new (LyricsSource Source, Func<Track, bool, CancellationToken, Task<RawLyrics?>> Find)[]
+            bool neteaseMiss = false;
+            foreach (var (platform, source) in new (LyricsSource Source, Func<Track, bool, CancellationToken, Task<RawLyrics?>> Find)[]
             {
                 (LyricsSource.Netease, (t, r, c) => FromNetease(t, r, c, search)),
                 (LyricsSource.Qq, (t, r, c) => FromQq(t, r, c, search: search)),
@@ -119,6 +120,7 @@ public sealed partial class LyricsProvider
             }.OrderBy(s => s.Source == search.PlayerSource ? 0 : 1))
             {
                 var found = await source(track, requireTitle, ct);
+                if (platform == LyricsSource.Netease) neteaseMiss = found == null;
                 if (found?.Parse() is not { } candidate) continue;
                 if (candidate.IsSynced) { pick = (found, candidate); break; }
                 pick ??= (found, candidate);
@@ -131,7 +133,7 @@ public sealed partial class LyricsProvider
                 onFirstSynced?.Invoke(first.Parsed);
                 ct.ThrowIfCancellationRequested();
             }
-            var words = await WordTimed(track, first.Raw, first.Parsed, requireTitle, ct, search);
+            var words = await WordTimed(track, first.Raw, first.Parsed, requireTitle, ct, search, neteaseMiss);
             return words?.Parse() is { } upgraded ? (words, upgraded) : first;
         }
         return null;
@@ -157,9 +159,9 @@ public sealed partial class LyricsProvider
     /// that, and for LRCLIB's lyrics and untimed ones, the AMLL TTML DB's copy when its lyrics are
     /// these (<see cref="AmllWords"/>); else null.
     /// </summary>
-    async Task<RawLyrics?> WordTimed(Track track, RawLyrics raw, Lyrics lines, bool requireTitle, CancellationToken ct, LyricsSearch search)
+    async Task<RawLyrics?> WordTimed(Track track, RawLyrics raw, Lyrics lines, bool requireTitle, CancellationToken ct, LyricsSearch search, bool neteaseMiss = false)
     {
-        if (OtherPlatformMayHaveWords(raw, lines))
+        if (OtherPlatformMayHaveWords(raw, lines) && !neteaseMiss)
         {
             var other = raw.SongRef?.Source == LyricsSource.Netease
                 ? await FromQq(track, requireTitle, ct, minScore: 7, search: search)

@@ -31,6 +31,24 @@ public class LyricsProviderTests
     }
 
     [Fact]
+    public async Task QqLinesDoNotRepeatTheSameNeteaseSearch()
+    {
+        var queries = new List<string>();
+        using var fixture = new Fixture(request =>
+        {
+            var uri = request.RequestUri!;
+            if (uri.AbsolutePath.Contains("cloudsearch") && uri.Query.Contains("type=1&"))
+                queries.Add(Uri.UnescapeDataString(uri.Query));
+            return Response(uri.AbsolutePath.Contains("fcg_query_lyric") ? LineJson : "{}");
+        });
+
+        var lyrics = await fixture.Provider.GetLyrics(Track(), ct: TestContext.Current.CancellationToken);
+        Assert.Equal("QQ Music", lyrics?.Source);
+        Assert.NotEmpty(queries);
+        Assert.Equal(queries.Distinct(), queries);
+    }
+
+    [Fact]
     public async Task FailedWordCheckShowsCacheFirstAndIsRetriedNextDay()
     {
         var events = new ConcurrentQueue<string>();
