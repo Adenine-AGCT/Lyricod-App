@@ -61,6 +61,105 @@ public static partial class TrackMatcher
     [GeneratedRegex(@"\blive\b|现场|演唱会|\btour\b|ツアー|巡演|巡回|remix|\bmix\b|acoustic|piano|钢琴|\bcover\b|翻自|翻唱|sped\s*up|slowed|加速|\bdj\b")]
     private static partial Regex Variant();
 
+    // Recordings a title names in words that read like something else: "inside you - From THE FIRST TAKE" like a
+    // tie-in, a broadcast cut with nothing around it ("Anytime Anywhere TVサイズ 1stクール") or as a version ("TV ver.").
+    [GeneratedRegex(@"first\s*take")]
+    private static partial Regex FirstTake();
+
+    [GeneratedRegex(@"(?<![a-z])tv[\s-]*(?:size|サイズ|ver(?:sion)?|edit)")]
+    private static partial Regex TvSize();
+
+    // "us -acoustic ver.-", "Fly High -Orchestra Ver.-(milet with NHK交響楽団)": a note between hyphens.
+    [GeneratedRegex(@"(?<=\s)-(?!\s)([^-]+)-(?=\s|$|[\(（\[【])")]
+    private static partial Regex HyphenNote();
+
+    // "Live版", "赵本山DJ阿卓版": a Latin word ends where Chinese begins, which \b doesn't see.
+    [GeneratedRegex(@"(?<=[a-z])(?=[⺀-\uffff])|(?<=[⺀-\uffff])(?=[a-z])")]
+    private static partial Regex ScriptEdge();
+
+    /// <summary>All of a text's letters and digits, Traditional as Simplified: unlike <see cref="Normalize"/>, brackets and suffixes too.</summary>
+    internal static string Letters(string s) => string.Concat(WordsHelper.ToSimplifiedChinese(s).ToLowerInvariant().EnumerateRunes()
+        .Where(IsAlphanumeric).Select(r => r.ToString()));
+
+    /// <summary>One name for a take however it is written: "现场" and "Tour" are "live".</summary>
+    static string TakeKind(string word) => word switch
+    {
+        "现场" or "演唱会" or "tour" or "ツアー" or "巡演" or "巡回" => "live",
+        "钢琴" => "piano",
+        "翻自" or "翻唱" => "cover",
+        "加速" => "spedup",
+        _ => word.StartsWith("sped", StringComparison.Ordinal) ? "spedup" : word,
+    };
+
+    /// <summary>What some titles say of the recording (see <see cref="Recording"/>), and all their letters.</summary>
+    internal sealed record RecordingNotes(HashSet<string> Kinds, HashSet<string> More, HashSet<string> Said, string Text);
+
+    /// <summary>
+    /// The recording some titles name besides the song, from their notes (in brackets, after " - ", between hyphens,
+    /// from a bare "TVサイズ" on): its kinds of take ("live", "mix", "novocals"), what else those notes say ("5am",
+    /// "at Budokan"), and what any other note says ("Radio Edit", "Taylor's Version", "重生版"). A guest, a tie-in
+    /// and a release's label ("2011 Remaster", "Original Mix") say nothing about the recording.
+    /// </summary>
+    /// <param name="playing">The playing title: what a note says in words is only read in its script.</param>
+    internal static RecordingNotes Recording(IEnumerable<string> titles, string playing)
+    {
+        int script = VideoTitle.Script(BareTitle(playing));
+        bool latin = LatinOnly(playing);
+        HashSet<string> kinds = [], more = [], said = [];
+        var all = new StringBuilder();
+        foreach (var title in titles)
+        {
+            all.Append(Letters(title)).Append(' ');
+            var s = ScriptEdge().Replace(WordsHelper.ToSimplifiedChinese(title).ToLowerInvariant().Replace(" – ", " - ").Replace(" — ", " - "), " ");
+            if (NoVocals().IsMatch(s)) kinds.Add("novocals");
+            // Outside brackets: "[Live at Proctor's Theater, NY - 1993]" is one note.
+            int dash = BracketedPart().Replace(s, m => new string(' ', m.Length)).IndexOf(" - ", StringComparison.Ordinal);
+            var main = BareTitle(dash >= 0 ? s[..dash] : s);
+            // A translated name ("我好想你 (苏打绿版)" as "I Miss You So (sodagreen Version)") words its notes its own way.
+            bool same = VideoTitle.Script(BareTitle(title)) == script;
+            // A bracket that opens the title is part of its name: "(I Can't Get No) Satisfaction".
+            var notes = BracketContent().Matches(s).Where(m => Letters(s[..m.Index]).Length > 0).Select(m => m.Groups[1].Value)
+                .Concat(HyphenNote().Matches(s).Select(m => m.Groups[1].Value)).Append(dash >= 0 ? BareTitle(s[(dash + 3)..]) : "")
+                .Append(TvSize().Match(main) is { Success: true } cut ? main[cut.Index..] : "");
+            foreach (var note in notes)
+            {
+                // Names to the note's end, whatever they hold: "(feat. MØ & DJ Snake)", "(From "Trolls World Tour")".
+                if (VideoTitle.Names().IsMatch(note) && !FirstTake().IsMatch(note)) continue;
+                var found = Variant().Matches(note).Select(m => TakeKind(m.Value)).ToList();
+                if (NoVocals().IsMatch(note)) found.Add("novocals");
+                if (FirstTake().IsMatch(note)) found.Add("firsttake");
+                if (TvSize().IsMatch(note)) found.Add("tvsize");
+                // What is left once the takes, a language and the words any release carries are out.
+                var rest = LanguageVersion().Replace($"({note})", " ");
+                foreach (var known in new[] { NoVocals(), Variant(), FirstTake(), TvSize(), VideoTitle.PlainWord() }) rest = known.Replace(rest, " ");
+                var text = Letters(rest);
+                // A reissue's label, and a catalogue's name for the recording itself: "2015 Paisley Park Remaster", "Original Mix", "2019 Mix".
+                if (found.Count == 0 && (note.Contains("remaster") || note.Contains("re-master")) || found is ["mix"] && text.Length is 0 or 4 && text.All(char.IsDigit)) continue;
+                kinds.UnionWith(found);
+                if (text.Length == 0 || !same) continue;
+                if (found.Count > 0) more.Add(text);
+                // Not a tie-in. Outside Latin titles a note with no word for a version is the song's other name or a
+                // line of it: "봄날 (Spring Day)", "降温 (该说是我想你 还是天冷了)".
+                else if (!VideoTitle.Credit().IsMatch(note) && (VideoTitle.OtherTake().IsMatch(note) || latin && LatinOnly(title))) said.Add(text);
+            }
+        }
+        return new(kinds, more, said, all.ToString());
+    }
+
+    /// <summary>
+    /// Whether two titles name the same recording: the same kinds of take, nothing that differs where both say more
+    /// of one ("Live" and "Live at Budokan" may be one; "5am mix" and "eyes mix" are not), and every other note said
+    /// by the other too, in a note or not ("G.E.M.重生版" is "重生版", "What Doesn't Kill You (Stronger)" is
+    /// "Stronger (What Doesn't Kill You)"; "Radio Edit" is not the song with no note).
+    /// </summary>
+    internal static bool SameRecording(RecordingNotes a, RecordingNotes b)
+    {
+        static bool Covered(HashSet<string> notes, HashSet<string> by) => notes.All(n => by.Any(o => o.Contains(n) || n.Contains(o)));
+        static bool Says(RecordingNotes x, string note) => x.Text.Contains(note) || x.Said.Any(o => note.Contains(o));
+        return a.Kinds.SetEquals(b.Kinds) && (a.More.Count == 0 || b.More.Count == 0 || Covered(a.More, b.More) && Covered(b.More, a.More))
+            && a.Said.All(n => Says(b, n)) && b.Said.All(n => Says(a, n));
+    }
+
     /// <summary>What a title says it is besides the song: "lang:en" (an English version), "novocals" (an instrumental), "variant" (live, remix, cover…).</summary>
     public static HashSet<string> Versions(string title)
     {
@@ -210,9 +309,14 @@ public static partial class TrackMatcher
         var offeredVersions = titleList.SelectMany(Versions).ToHashSet();
         if (album != null) offeredVersions.UnionWith(Versions(album).Where(v => v.StartsWith("lang:", StringComparison.Ordinal)));
         // Another language or no vocals: wrong lyrics however well the rest matches.
-        foreach (var v in offeredVersions.Except(playingVersions)) score -= v == "variant" ? 1.5 : 6;
+        foreach (var v in offeredVersions.Except(playingVersions)) if (v != "variant") score -= 6;
         // The player names a version the result doesn't: likely the other one.
         foreach (var v in playingVersions.Except(offeredVersions)) if (v != "variant") score -= 2;
+        // A video's notes are read by VideoTitle.Score; here another take only counts against the result.
+        if (track.RawTitle != null) { if (offeredVersions.Contains("variant") && !playingVersions.Contains("variant")) score -= 1.5; }
+        // Another recording of the song (a mix, a session, a TV cut), whichever of the two is playing: its lines
+        // are timed to it, and no length tells "Always You" from its "5am mix", a second apart.
+        else if (!SameRecording(Recording([track.Title], track.Title), Recording(titleList, track.Title))) score -= 6;
 
         // The artist under any of their names. A known artist who doesn't match counts
         // against: that's how covers (same title and length) lose to the original.

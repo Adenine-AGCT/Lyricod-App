@@ -14,15 +14,20 @@ public static partial class VideoTitle
     // Words for another recording when nothing more exact names it: "(Remake Ver.)", "(Demo)", "(网友改编)", "(女声版)",
     // "(抖音DJ)". Latin words end at Latin letters: to \b a Chinese character beside one is part of the word.
     [GeneratedRegex(@"(?<![a-z])(?:ver(?:\.|sion)?|versi[oó]n|vers[aã]o|demo|edit|dj|cover|remix|mix|live)(?![a-z])|版|改编|原唱|片段|串烧|女声|男声|童声|合唱|独唱|对唱|纯享|说唱|混音|重制|试听|铃声|弦乐|吉他|变调|升调|降调|慢速|倍速")]
-    private static partial Regex OtherTake();
+    internal static partial Regex OtherTake();
 
     // Words that describe a release without naming another recording: a note made only of them says nothing.
     [GeneratedRegex(@"(?<![a-z])(?:the|official|lyrics?|video|music\s*video|m/?v|audio|visuali[sz]er|full|hd|4k|original|album|single|studio|explicit|clean|deluxe|edition|bonus\s+track|stereo|mono|ver(?:\.|sion)?|(?:\d{4}\s+)?remaster(?:ed)?(?:\s+\d{4})?)(?![a-z])|官方|完整|高清|高画质|动态歌词|歌词|字幕|中字|原|正式|无损|版")]
-    private static partial Regex PlainWord();
+    internal static partial Regex PlainWord();
 
-    // A guest or a tie-in: "(feat. X)", "(feat.初音ミク)", "(电影《你好》主题曲)", "(From "Frozen")".
-    [GeneratedRegex(@"^\s*(?:(?:feat|ft|prod)\.|(?:feat|ft|featuring|with|prod|from)\s)|主题曲|主题歌|片尾曲|片头曲|插曲|推广曲|宣传曲|《|(?<![a-z])ost(?![a-z])|soundtrack|theme\s+(?:song|from)")]
-    private static partial Regex Credit();
+    // Who else is on it or where it is from, to the note's end: "(feat. X)", "(feat.初音ミク)", "(Duet with X)", "(From "Frozen")".
+    const string Lead = @"^\s*(?:(?:feat|ft|prod)\.|(?:feat|ft|featuring|with|duet\s+with|prod|produced\s+by|from|music\s+from)\s)";
+    [GeneratedRegex(Lead)]
+    internal static partial Regex Names();
+
+    // A guest or a tie-in: those, and "(电影《你好》主题曲)".
+    [GeneratedRegex(Lead + @"|主题曲|主题歌|片尾曲|片头曲|插曲|推广曲|宣传曲|《|(?<![a-z])ost(?![a-z])|soundtrack|theme\s+(?:song|from)")]
+    internal static partial Regex Credit();
 
     /// <summary>
     /// How well a search result matches one reading of a video. A video's length is not its song's (an intro, a live
@@ -44,7 +49,7 @@ public static partial class VideoTitle
         // What the video shows of its own: its title and other names, its brackets, and what follows a " - ".
         string[] own = [track.Title, track.RawTitle ?? ""];
         var shown = own.SelectMany(Bracketed).Concat(own.Select(t => t.Contains(" - ") ? t[(t.IndexOf(" - ", StringComparison.Ordinal) + 3)..] : ""))
-            .Select(Letters).Concat(own.Concat(track.TitleAliases).Select(TrackMatcher.Normalize)).Where(t => t.Length > 0).ToHashSet();
+            .Select(TrackMatcher.Letters).Concat(own.Concat(track.TitleAliases).Select(TrackMatcher.Normalize)).Where(t => t.Length > 0).ToHashSet();
         var playing = Notes(own, null, afterDash: false);
         var offered = Notes(titleList, shown, afterDash: true);
         offered.UnionWith(TrackMatcher.Versions(album ?? "").Where(v => v.StartsWith("lang:", StringComparison.Ordinal)));
@@ -69,10 +74,6 @@ public static partial class VideoTitle
             .Any(a => playing.Contains(TrackMatcher.Normalize(a)));
     }
 
-    /// <summary>A note's letters and digits, Traditional as Simplified: unlike <see cref="TrackMatcher.Normalize"/>, all of it.</summary>
-    static string Letters(string note) => string.Concat(WordsHelper.ToSimplifiedChinese(note).ToLowerInvariant().EnumerateRunes()
-        .Where(TrackMatcher.IsAlphanumeric).Select(r => r.ToString()));
-
     static IEnumerable<string> Bracketed(string title) => TrackMatcher.Bracketed(WordsHelper.ToSimplifiedChinese(title).ToLowerInvariant());
 
     /// <summary>
@@ -94,8 +95,8 @@ public static partial class VideoTitle
                 var kinds = TrackMatcher.Versions($"({part})");
                 var takes = TrackMatcher.Takes(part);
                 if (kinds.Count > 0 || takes.Count > 0) { notes.UnionWith(kinds.Where(v => v != "variant")); notes.UnionWith(takes); continue; }
-                var text = Letters(part);
-                if (text.Length == 0 || Letters(PlainWord().Replace(part, " ")).Length == 0) continue;
+                var text = TrackMatcher.Letters(part);
+                if (text.Length == 0 || TrackMatcher.Letters(PlainWord().Replace(part, " ")).Length == 0) continue;
                 if (OtherTake().IsMatch(part)) { notes.Add("note:" + text); continue; }
                 if (shown != null && !shown.Contains(text) && !Credit().IsMatch(part) && Script(part) == Script(main)) notes.Add("note:" + text);
             }
@@ -104,6 +105,6 @@ public static partial class VideoTitle
     }
 
     /// <summary>Kana, hangul, other wide letters, or none of them: "夜に駆ける (向夜晚奔去)" and "봄날 (Spring Day)" give a title twice.</summary>
-    static int Script(string s) =>
+    internal static int Script(string s) =>
         s.Any(c => c is >= '\u3040' and <= '\u30ff') ? 3 : s.Any(c => c is >= '\uac00' and <= '\ud7a3') ? 2 : s.Any(c => c >= '⺀' && char.IsLetter(c)) ? 1 : 0;
 }
