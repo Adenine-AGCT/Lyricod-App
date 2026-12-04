@@ -135,7 +135,7 @@ public static partial class TrackMatcher
             foreach (var note in notes)
             {
                 // Names to the note's end, whatever they hold: "(feat. MØ & DJ Snake)", "(From "Trolls World Tour")".
-                if (VideoTitle.Names().IsMatch(note) && !FirstTake().IsMatch(note)) continue;
+                if (note.Length == 0 || VideoTitle.Names().IsMatch(note) && !FirstTake().IsMatch(note)) continue;
                 var found = Variant().Matches(note).Select(m => TakeKind(m.Value)).ToList();
                 if (NoVocals().IsMatch(note)) found.Add("novocals");
                 if (FirstTake().IsMatch(note)) found.Add("firsttake");
