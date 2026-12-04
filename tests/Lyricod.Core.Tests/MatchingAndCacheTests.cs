@@ -29,6 +29,7 @@ public class MatchingAndCacheTests
 
     [Theory]
     [InlineData("西岸 (Movie Ver.)", "Singer", 200, true)]
+    [InlineData("西岸 ( Movie Ver. )", "Singer", 200, true)]
     [InlineData("西岸 (Movie Ver.)", "Singer", 202, false)]
     [InlineData("西岸 (Movie Ver.)", "Singer", 0, false)]
     [InlineData("西岸 (Movie Ver.)", "Other", 200, false)]

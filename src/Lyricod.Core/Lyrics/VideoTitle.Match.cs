@@ -39,11 +39,12 @@ public static partial class VideoTitle
     /// score decides. Anything else stays under what is shown.
     /// </summary>
     /// <param name="lead">The first credited artist's names, when <paramref name="artists"/> doesn't start with them all.</param>
-    public static double Score(IEnumerable<string> titles, IEnumerable<string> artists, double duration, Track track, string? album = null, IEnumerable<string>? lead = null)
+    public static double Score(IEnumerable<string> titles, IEnumerable<string> artists, double duration, Track track, string? album = null, IEnumerable<string>? lead = null) =>
+        Rate(titles.ToList(), artists.ToList(), duration, track, album, lead).Score;
+
+    internal static (double Score, bool TitleMatched) Rate(IReadOnlyList<string> titleList, IReadOnlyList<string> artistList, double duration, Track track, string? album, IEnumerable<string>? lead)
     {
-        var titleList = titles.ToList();
-        var artistList = artists.ToList();
-        double score = TrackMatcher.Score(titleList, artistList, duration, track, album);
+        var (score, titleMatched) = TrackMatcher.Rate(titleList, artistList, duration, track, album);
         bool lengths = track.Duration > 0 && duration > 0;
         bool clip = lengths && (duration < track.Duration / 2 || track.Duration < duration / 2);
         // What the video shows of its own: its title and other names, its brackets, and what follows a " - ".
@@ -53,15 +54,15 @@ public static partial class VideoTitle
         var playing = Notes(own, null, afterDash: false);
         var offered = Notes(titleList, shown, afterDash: true);
         offered.UnionWith(TrackMatcher.Versions(album ?? "").Where(v => v.StartsWith("lang:", StringComparison.Ordinal)));
-        if (clip || !Credited(lead ?? artistList.Take(1), track) || !playing.SetEquals(offered)) return Math.Min(score, Unsure);
+        if (clip || !Credited(lead ?? artistList.Take(1), track) || !playing.SetEquals(offered)) return (Math.Min(score, Unsure), titleMatched);
         // The title itself, or the name a result gives beside it in another script ("봄날 (Spring Day)"): not a
         // bracketed note ("Tour Diary (Paris)" isn't Paris, "Commentary (Lover)" isn't Lover).
         var names = titleList.SelectMany(t => TrackMatcher.BracketedTitles(t).Where(b => Script(b) != Script(TrackMatcher.BareTitle(t))).Append(t))
             .Select(TrackMatcher.Normalize).ToHashSet();
         if (track.ArtistFromTitle && new[] { track.Title }.Concat(track.TitleAliases).Select(TrackMatcher.Normalize).Any(t => t.Length > 0 && names.Contains(t)))
-            return 7 + (lengths ? 15 / (10 + Math.Abs(duration - track.Duration)) : 0);
+            return (7 + (lengths ? 15 / (10 + Math.Abs(duration - track.Duration)) : 0), titleMatched);
         // By the channel alone, the lengths have to agree too: without both there is nothing to go by.
-        return lengths ? score : Math.Min(score, Unsure);
+        return (lengths ? score : Math.Min(score, Unsure), titleMatched);
     }
 
     /// <summary>Whether the credits open with the playing artist, under a name the video gives: "Ysabelle Cuevas, BTS" is her cover.</summary>

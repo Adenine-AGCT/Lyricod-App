@@ -55,13 +55,13 @@ public static partial class TrackMatcher
     public static IEnumerable<string> Bracketed(string s) => BracketContent().Matches(s).Select(m => m.Groups[1].Value);
 
     // A note naming a specific edition or concert in a title, e.g. "(Anniversary Mix)" or "(Live at Wembley)".
-    [GeneratedRegex(@"(?:\b(?:ver(?:sion)?\.?|(?:re)?mix|edit|remaster(?:ed)?(?:\s+\d{4})?)|版)$|^live\s+(?:at|in|from|on)\s", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:\b(?:ver(?:sion)?\.?|(?:re)?mix|edit|remaster(?:ed)?(?:\s+\d{4})?)|版)$|^live\s+(?:at|in|from|on)\s")]
     private static partial Regex NamedRecording();
 
-    static bool Edition(string note) => NamedRecording().IsMatch(note) || LanguageVersion().IsMatch($"({note})") || OnlyVersion(note);
+    static bool IsEdition(string lower) => NamedRecording().IsMatch(lower) || LanguageVersion().IsMatch($"({lower})") || OnlyVersion(lower);
 
     // "Movie Ver." and "Movie Version" are the same label across scripts.
-    static IEnumerable<string> EditionKeys(string title) => Bracketed(title).Select(SimplifiedLower).Where(Edition)
+    static IEnumerable<string> EditionKeys(string title) => Bracketed(title).Select(note => SimplifiedLower(note.Trim())).Where(IsEdition)
         .Select(note => Alphanumeric(note.Replace("version", "ver")));
 
     /// <summary>Parenthetical names a source may use as the song title. Recording labels belong to the version comparison.</summary>
@@ -72,7 +72,7 @@ public static partial class TrackMatcher
         {
             var name = m.Groups[1].Value.Trim();
             var lower = SimplifiedLower(name);
-            if (m.Length == title.Length || !Edition(lower)
+            if (m.Length == title.Length || !IsEdition(lower)
                 && !(VideoTitle.Names().IsMatch(lower) && VideoTitle.Script(title[..m.Index]) == VideoTitle.Script(name)))
                 yield return name;
         }
@@ -317,11 +317,11 @@ public static partial class TrackMatcher
     // Catalogues use all three spaced dashes for the suffix ("Attention – 250 Remix").
     internal static string TitleKey(string title) => Normalize(title.Replace(" – ", " - ").Replace(" — ", " - "));
 
-    static IEnumerable<string> PlayingTitles(Track track) =>
-        BracketedTitles(track.Title).Prepend(track.Title).Concat(track.TitleAliases);
+    static IEnumerable<(string Text, string Key, bool Note)> PlayingTitles(Track track) =>
+        TitleNames(track.TitleAliases.Prepend(track.Title), BracketedTitles(track.Title));
 
     public static HashSet<string> WantedTitles(Track track) =>
-        PlayingTitles(track).Select(TitleKey).Where(s => s.Length > 0).ToHashSet();
+        PlayingTitles(track).Select(t => t.Key).ToHashSet();
 
     /// <summary>Whether a source gives the playing title or an alternate name, including a phonetic kana match.</summary>
     public static bool TitleMatches(IEnumerable<string> titles, Track track) => TitleScore(titles, track) > 0;
@@ -343,7 +343,7 @@ public static partial class TrackMatcher
         var offered = TitleNames(list, list.SelectMany(BracketedTitles)).ToList();
         bool comparable = main.Length > 0 && other.Length > 0 && VideoTitle.Script(main) == VideoTitle.Script(other);
         double best = 0;
-        foreach (var w in TitleNames(track.TitleAliases.Prepend(track.Title), BracketedTitles(track.Title)))
+        foreach (var w in PlayingTitles(track))
             foreach (var o in offered)
             {
                 // Two different names in the same script can share any tour, venue or guest in brackets.
@@ -361,9 +361,10 @@ public static partial class TrackMatcher
     internal static (double Score, bool TitleMatched) Rate(IReadOnlyList<string> titleList, IReadOnlyList<string> artistList, double duration, Track track, string? album)
     {
         bool artistMatched = ArtistMatches(artistList, track);
+        double? difference = duration <= 0 || track.Duration <= 0 ? null : Math.Abs(duration - track.Duration);
         double score = TitleScore(titleList, track);
         // A shared edition can corroborate a translated title when the artist and the length independently agree.
-        if (score == 0 && track.RawTitle == null && artistMatched && track.Duration > 0 && duration > 0 && Math.Abs(track.Duration - duration) < 1
+        if (score == 0 && track.RawTitle == null && artistMatched && difference < 1
             && titleList.Count > 0 && VideoTitle.Script(BareTitle(track.Title)) != VideoTitle.Script(BareTitle(titleList[0]))
             && EditionKeys(track.Title).Intersect(EditionKeys(titleList[0])).Any())
             score = 1.5;
@@ -371,7 +372,7 @@ public static partial class TrackMatcher
         // No title in common: only the same artist with the same length identifies the song (an
         // English title for a song listed only in Chinese). Anything looser is another song by that
         // artist.
-        if (score == 0 && (track.Duration <= 0 || duration <= 0 || Math.Abs(duration - track.Duration) >= 3)) score -= 3;
+        if (!titleMatched && difference is null or >= 3) score -= 3;
 
         // Versions: the English version of a Japanese song can share its title, artist and length, but not its words.
         var playingVersions = Versions(track.Title);
@@ -393,14 +394,10 @@ public static partial class TrackMatcher
         if (artistMatched) score += 3;
         else if (artistList.Count > 0 && new[] { track.Artist }.Concat(track.ArtistAliases).Any(a => Normalize(a).Length > 0)) score -= 3;
 
-        if (track.Duration > 0 && duration > 0)
-        {
-            double diff = Math.Abs(duration - track.Duration);
-            if (diff < 1) score += 2.5;
-            else if (diff < 3) score += 1.5;
-            else if (diff < 6) score += 0.5;
-            else if (diff > 15) score -= 4;
-        }
+        if (difference < 1) score += 2.5;
+        else if (difference < 3) score += 1.5;
+        else if (difference < 6) score += 0.5;
+        else if (difference > 15) score -= 4;
         return (score, titleMatched);
     }
 }

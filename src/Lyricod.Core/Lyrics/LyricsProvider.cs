@@ -195,7 +195,7 @@ public sealed partial class LyricsProvider
         tracks.Select(t => Rate(t, titles, artists, duration, album, lead)).MaxBy(r => r.Score);
 
     static (double Score, bool TitleMatched) Rate(Track track, List<string> titles, List<string> artists, double duration, string? album, IEnumerable<string>? lead = null) =>
-        track.RawTitle != null ? (VideoTitle.Score(titles, artists, duration, track, album, lead), TrackMatcher.TitleMatches(titles, track))
+        track.RawTitle != null ? VideoTitle.Rate(titles, artists, duration, track, album, lead)
                                : TrackMatcher.Rate(titles, artists, duration, track, album);
 
     /// <summary>
