@@ -87,6 +87,71 @@ public class MatchingAndCacheTests
         Assert.Empty(TrackMatcher.Versions("Tourist"));
     }
 
+    [Theory]
+    // A note no list knows still names a recording, whichever side has it.
+    [InlineData("D.A.N.C.E (Radio Edit)", "D.A.N.C.E.")]
+    [InlineData("Takedown (Acapella)", "Takedown")]
+    [InlineData("Love Story (Taylor’s Version)", "Love Story")]
+    [InlineData("Lil Bebe", "Lil Bebe (Remix)")]
+    [InlineData("NOT CUTE ANYMORE (Holiday Night ver.)", "NOT CUTE ANYMORE (Holiday Party ver.)")]
+    [InlineData("Anytime Anywhere", "Anytime Anywhere - A.Gt Session")]
+    [InlineData("Anytime Anywhere TVサイズ 1stクール", "Anytime Anywhere")]
+    // Where the titles aren't Latin, one with a word for a version.
+    [InlineData("我的秘密 (G.E.M.重生版)", "我的秘密")]
+    [InlineData("萤火虫 (\"再见萤火虫\" 广东版)", "萤火虫")]
+    [InlineData("想见就能相见 (Live版)", "想见就能相见")]
+    [InlineData("越洋电话", "越洋电话 (Live)")]
+    [InlineData("慌啥子嘛", "慌啥子嘛 (赵本山DJ阿卓版/网剧《走马上任》推广曲)")]
+    public void AnotherRecordingIsNotTheSong(string playing, string offered)
+    {
+        var track = T(playing, "Singer", 200);
+        Assert.True(TrackMatcher.Score([offered], ["Singer"], 200, track) < 3);
+        Assert.Equal(8.5, TrackMatcher.Score([playing], ["Singer"], 200, track));
+    }
+
+    [Theory]
+    // The same recording said another way.
+    [InlineData("我的秘密 (G.E.M.重生版)", "我的秘密 (重生版)")]
+    [InlineData("Framework (Acoustic)", "Framework - Acoustic Version")]
+    [InlineData("Attention (250 Remix) [Instrumental]", "Attention – 250 Remix (Instrumental)")]
+    [InlineData("I'll Be There (feat. Trey Lorenz) [Live at Proctor's Theater, NY - 1993]", "I'll Be There (Live)")]
+    [InlineData("絆ノ奇跡 (TV Size)", "絆ノ奇跡 (TV ver.)")]
+    [InlineData("想见就能相见 (Live版)", "想见就能相见 (Live)")]
+    // A guest, a tie-in and a release's label name no recording, whatever the names hold.
+    [InlineData("White Christmas (Duet With Shania Twain)", "White Christmas (with Shania Twain)")]
+    [InlineData("Lean On (feat. MØ & DJ Snake)", "Lean On")]
+    [InlineData("The Other Side (From \"Trolls World Tour\")", "The Other Side")]
+    [InlineData("The Spirit of Christmas (Music from the Netflix Film \"The Christmas Chronicles 2\")", "The Spirit of Christmas")]
+    [InlineData("Bohemian Rhapsody (2011 Remaster)", "Bohemian Rhapsody")]
+    [InlineData("The Last Thing On My Mind (Digitally Remastered)", "The Last Thing On My Mind")]
+    [InlineData("Purple Rain - 2015 Paisley Park Remaster", "Purple Rain")]
+    [InlineData("Come Together (2019 Mix)", "Come Together")]
+    [InlineData("Animals - Original Mix", "Animals")]
+    // Part of the song's name, wherever each puts it: a bracket that opens it, a line of it, its name in another script.
+    [InlineData("(I Can't Get No) Satisfaction", "Satisfaction")]
+    [InlineData("(Now and Then, There's) A Fool Such As I", "A Fool Such As I (Now And Then There's)")]
+    [InlineData("What Doesn't Kill You (Stronger)", "Stronger (What Doesn't Kill You)")]
+    [InlineData("Cum on Feel the Noize ((Alive! At Reading) [Live])", "Cum on Feel the Noize (Alive! At Reading / Live)")]
+    [InlineData("(Where Do I Begin) Love Story", "Where Do I Begin (Love Theme from \"Love Story\")")]
+    [InlineData("下一秒(我们就要死掉)", "下一秒")]
+    [InlineData("降温", "降温 (该说是我想你 还是天冷了)")]
+    [InlineData("봄날", "봄날 (Spring Day)")]
+    [InlineData("청춘이 버겁다 (베일드뮤지션) [Instrumental]", "청춘이 버겁다 (Prod. 정동환) (베일드뮤지션 X 이무진 with 화곡동) (Inst.)")]
+    public void TheSameRecordingIsFoundUnderAnotherSpelling(string playing, string offered) =>
+        Assert.Equal(8.5, TrackMatcher.Score([offered], ["Singer"], 200, T(playing, "Singer", 200)));
+
+    /// A result's translated name words its notes its own way: read against the playing title, only its takes count.
+    [Fact]
+    public void ATranslatedNameIsNotAnotherRecording()
+    {
+        string[] version = ["我好想你 (苏打绿版)", "I Miss You So (sodagreen Version)"], live = ["后来 (Live)", "Later (Live)"];
+        Assert.Equal(8.5, TrackMatcher.Score(version, ["Singer"], 200, T("我好想你 (苏打绿版)", "Singer", 200)));
+        Assert.Equal(8.5, TrackMatcher.Score(version, ["Singer"], 200, T("I Miss You So (sodagreen Version)", "Singer", 200)));
+        Assert.True(TrackMatcher.Score(version, ["Singer"], 200, T("我好想你", "Singer", 200)) < 3);
+        Assert.Equal(8.5, TrackMatcher.Score(live, ["Singer"], 200, T("后来 (Live)", "Singer", 200)));
+        Assert.True(TrackMatcher.Score(live, ["Singer"], 200, T("后来", "Singer", 200)) < 3);
+    }
+
     /// Regression: Apple Music's English title + romanised artist picked an unrelated song.
     [Fact]
     public void MatcherUsesAliasesAndBracketedTitles()
