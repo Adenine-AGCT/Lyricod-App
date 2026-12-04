@@ -18,13 +18,14 @@ public static partial class TrackMatcher
     /// <summary>Traditional → Simplified Chinese (幹 = 干), lower case, no bracketed suffixes, letters and digits only.</summary>
     public static string Normalize(string s)
     {
-        s = SimplifiedLower(s);
         // Drop bracketed suffixes: "(Live)", "（伴奏）", "[Remastered]", "- 2011 Remaster".
-        s = BracketedPart().Replace(s, "");
+        s = WithoutBrackets(s);
         int dash = s.IndexOf(" - ", StringComparison.Ordinal);
         if (dash >= 0) s = s[..dash];
         return Alphanumeric(s);
     }
+
+    static string WithoutBrackets(string s) => BracketedPart().Replace(SimplifiedLower(s), "");
 
     static string SimplifiedLower(string s) => (Ascii.IsValid(s) ? s : WordsHelper.ToSimplifiedChinese(s)).ToLowerInvariant();
 
@@ -72,8 +73,7 @@ public static partial class TrackMatcher
         {
             var name = m.Groups[1].Value.Trim();
             var lower = SimplifiedLower(name);
-            if (m.Length == title.Length || !IsEdition(lower)
-                && !(VideoTitle.Names().IsMatch(lower) && VideoTitle.Script(title[..m.Index]) == VideoTitle.Script(name)))
+            if (m.Length == title.Length || !IsEdition(lower))
                 yield return name;
         }
     }
@@ -311,28 +311,52 @@ public static partial class TrackMatcher
         if (!creditKey.Contains(nameKey)) return false;
         // One or two Latin letters often occur inside an unrelated artist's name.
         if (nameKey.Length > 2 || !nameKey.All(char.IsAsciiLetter)) return true;
-        return credit.Split(['/', '／', ';']).SelectMany(VideoTitle.Names).Any(name => Normalize(name) == nameKey);
+        return VideoTitle.CreditSeparator().Split(credit).SelectMany(VideoTitle.Names).Any(name => Normalize(name) == nameKey);
     }
 
-    // Catalogues use all three spaced dashes for the suffix ("Attention – 250 Remix").
-    internal static string TitleKey(string title) => Normalize(title.Replace(" – ", " - ").Replace(" — ", " - "));
+    // A dash can introduce a recording note or a movement's name.
+    internal static string TitleKey(string title)
+    {
+        var bare = WithoutBrackets(title).Replace(" – ", " - ").Replace(" — ", " - ");
+        int dash = bare.LastIndexOf(" - ", StringComparison.Ordinal);
+        if (dash >= 0 && IsEdition(bare[(dash + 3)..].Trim())) bare = bare[..dash];
+        return Alphanumeric(bare);
+    }
 
-    static IEnumerable<(string Text, string Key, bool Note)> PlayingTitles(Track track) =>
-        TitleNames(track.TitleAliases.Prepend(track.Title), BracketedTitles(track.Title));
+    // VideoTitle recognizes East Asian scripts. Outside those, a Latin name is recognizable;
+    // two other names cannot be presumed to use the same script.
+    static int TitleScript(string name)
+    {
+        int script = VideoTitle.Script(name);
+        return script != 0 || LatinOnly(name) ? script : -1;
+    }
+
+    readonly record struct TitleName(string Text, string Key, int? ParentScript = null, bool Credit = false);
+
+    static IEnumerable<TitleName> TitleNames(IEnumerable<string> titles)
+    {
+        foreach (var title in titles)
+        {
+            var key = TitleKey(title);
+            if (key.Length > 0) yield return new(title, key);
+            foreach (var note in BracketedTitles(title))
+            {
+                var noteKey = TitleKey(note);
+                if (noteKey.Length == 0) continue;
+                int? parent = key.Length > 0 ? TitleScript(key) : null;
+                bool credit = VideoTitle.Names().IsMatch(SimplifiedLower(note)) && parent == TitleScript(noteKey);
+                yield return new(note, noteKey, parent, credit);
+            }
+        }
+    }
+
+    static IEnumerable<TitleName> PlayingTitles(Track track) => TitleNames(track.TitleAliases.Prepend(track.Title));
 
     public static HashSet<string> WantedTitles(Track track) =>
-        PlayingTitles(track).Select(t => t.Key).ToHashSet();
+        PlayingTitles(track).Where(n => !n.Credit).Select(n => n.Key).ToHashSet();
 
     /// <summary>Whether a source gives the playing title or an alternate name, including a phonetic kana match.</summary>
     public static bool TitleMatches(IEnumerable<string> titles, Track track) => TitleScore(titles, track) > 0;
-
-    static IEnumerable<(string Text, string Key, bool Note)> TitleNames(IEnumerable<string> names, IEnumerable<string> notes)
-    {
-        foreach (string text in names)
-            if (TitleKey(text) is { Length: > 0 } key) yield return (text, key, false);
-        foreach (string text in notes)
-            if (TitleKey(text) is { Length: > 0 } key) yield return (text, key, true);
-    }
 
     internal static double TitleScore(IEnumerable<string> titles, Track track)
     {
@@ -340,18 +364,27 @@ public static partial class TrackMatcher
         if (list.Count == 0) return 0;
         string main = TitleKey(track.Title), other = TitleKey(list[0]);
         if (main.Length > 0 && main == other) return 3;
-        var offered = TitleNames(list, list.SelectMany(BracketedTitles)).ToList();
-        bool comparable = main.Length > 0 && other.Length > 0 && VideoTitle.Script(main) == VideoTitle.Script(other);
+        var offered = TitleNames(list).ToList();
         double best = 0;
         foreach (var w in PlayingTitles(track))
             foreach (var o in offered)
             {
-                // Two different names in the same script can share any tour, venue or guest in brackets.
-                if (w.Note && o.Note && comparable) continue;
-                if (w.Key == o.Key) return 3;
+                bool exact = w.Key == o.Key;
+                // A literal title can confirm a phrase that also reads as a credit.
+                if (exact && (w.ParentScript == null || o.ParentScript == null)) return 3;
+                if (w.Credit || o.Credit || w.ParentScript is >= 0 && w.ParentScript == o.ParentScript) continue;
+                if (exact) return 3;
                 if (best == 0 && (w.Key.Contains(o.Key) || o.Key.Contains(w.Key) || SoundsAlike(w.Text, o.Text))) best = 1.5;
             }
         return best;
+    }
+
+    static bool SharesEditionAcrossScripts(string playing, IEnumerable<string> offered)
+    {
+        var editions = EditionKeys(playing).ToHashSet();
+        if (editions.Count == 0) return false;
+        int script = TitleScript(TitleKey(playing));
+        return offered.Any(t => TitleScript(TitleKey(t)) != script && editions.Overlaps(EditionKeys(t)));
     }
 
     /// <param name="album">The result's album: "English edition" marks a version too.</param>
@@ -365,8 +398,7 @@ public static partial class TrackMatcher
         double score = TitleScore(titleList, track);
         // A shared edition can corroborate a translated title when the artist and the length independently agree.
         if (score == 0 && track.RawTitle == null && artistMatched && difference < 1
-            && titleList.Count > 0 && VideoTitle.Script(BareTitle(track.Title)) != VideoTitle.Script(BareTitle(titleList[0]))
-            && EditionKeys(track.Title).Intersect(EditionKeys(titleList[0])).Any())
+            && SharesEditionAcrossScripts(track.Title, titleList))
             score = 1.5;
         bool titleMatched = score > 0;
         // No title in common: only the same artist with the same length identifies the song (an

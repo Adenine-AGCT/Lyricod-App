@@ -240,14 +240,23 @@ public class LyricsProviderTests
         Assert.Equal(count, requests);
     }
 
-    [Fact]
-    public async Task ASharedConcertNameDoesNotTeachAnotherSongsTranslation()
+    [Theory]
+    [InlineData("North (Summer in the City)", "South (Summer in the City)")]
+    [InlineData("組曲 - 春の歌", "組曲 - 秋の歌")]
+    [InlineData("組曲 – 春の歌", "組曲 – 秋の歌")]
+    [InlineData("組曲 — 春の歌", "組曲 — 秋の歌")]
+    public async Task DifferentSongNamesDoNotTeachOneAnothersTranslations(string playing, string offered)
     {
-        const string songs = """{"result":{"songs":[{"id":1,"name":"South (Summer in the City)","tns":["南方"],"ar":[{"name":"Singer"}],"dt":128000}]}}""";
+        var songs = System.Text.Json.JsonSerializer.Serialize(new { result = new { songs = new[]
+        {
+            new { id = 1, name = offered, tns = new[] { "Autumn Song" }, ar = new[] { new { name = "Singer" } }, dt = 128000 },
+            new { id = 2, name = "Autumn Song", tns = Array.Empty<string>(), ar = new[] { new { name = "Singer" } }, dt = 128000 },
+        } } });
         using var fixture = new Fixture(_ => Response(songs));
-        var track = Track() with { Title = "North (Summer in the City)" };
+        var track = Track() with { Title = playing };
         var candidates = await fixture.Provider.NeteaseCandidates(track.Title, track, TestContext.Current.CancellationToken);
-        Assert.False(Assert.Single(candidates).TitleMatched);
+        Assert.Equal(2, candidates.Count);
+        Assert.All(candidates, c => Assert.False(c.TitleMatched));
     }
 
     [Theory]

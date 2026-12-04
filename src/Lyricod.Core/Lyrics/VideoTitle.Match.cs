@@ -9,7 +9,7 @@ public static partial class VideoTitle
     const double Unsure = LyricsSearch.ConfidentScore - 1;
 
     [GeneratedRegex(@"\s*[/／&,，、;×]\s*|\s(?:x|feat\.?|ft\.?|featuring|with)(?=\s)", RegexOptions.IgnoreCase)]
-    private static partial Regex CreditSeparator();
+    internal static partial Regex CreditSeparator();
 
     // Words for another recording when nothing more exact names it: "(Remake Ver.)", "(Demo)", "(网友改编)", "(女声版)",
     // "(抖音DJ)". Latin words end at Latin letters: to \b a Chinese character beside one is part of the word.

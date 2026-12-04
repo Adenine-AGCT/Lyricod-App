@@ -18,6 +18,9 @@ public class MatchingAndCacheTests
     [InlineData("北岸 (feat. Guest)", "南岸 (feat. Guest)", false)]
     [InlineData("North (feat. Guest)", "South (feat. Guest)", false)]
     [InlineData("North (From a Film)", "South (From a Film)", false)]
+    [InlineData("De mí para ti (From Me to You)", "From Me to You", true)]
+    [InlineData("Луна (Moon)", "Luna (Moon)", true)]
+    [InlineData("North (From a Film)", "Film", false)]
     [InlineData("大海 (From Eden)", "From Eden", true)]
     [InlineData("月 (Moon)", "달 (Moon)", true)]
     [InlineData("長生 (Live Forever)", "Live Forever", true)]
@@ -25,6 +28,17 @@ public class MatchingAndCacheTests
     {
         var track = T(playing, "Singer", 200);
         Assert.Equal(matches, TrackMatcher.TitleMatches([offered], track));
+    }
+
+    [Theory]
+    [InlineData("月 (Moon)", "太陰", "달 (Moon)")]
+    [InlineData("Evening Light (Movie Ver.)", "夕映え", "夕映え (Movie Ver.)")]
+    public void AProviderAliasCarriesItsOwnTitleAndEdition(string playing, string name, string alias)
+    {
+        var track = T(playing, "Singer", 200);
+        var first = TrackMatcher.Rate([name, alias], ["Singer"], 200, track, null);
+        Assert.True(first.TitleMatched);
+        Assert.Equal(first, TrackMatcher.Rate([alias, name], ["Singer"], 200, track, null));
     }
 
     [Theory]
@@ -45,6 +59,7 @@ public class MatchingAndCacheTests
     [InlineData("Zhou Shen", "en（王翊恩）", false)]
     [InlineData("Rae", "A", false)]
     [InlineData("IU", "IU", true)]
+    [InlineData("IU (아이유)，SUGA (슈가)", "IU", true)]
     [InlineData("Guest / IU", "IU", true)]
     [InlineData("Guest feat. IU", "IU", true)]
     [InlineData("아이유 IU", "IU", true)]
