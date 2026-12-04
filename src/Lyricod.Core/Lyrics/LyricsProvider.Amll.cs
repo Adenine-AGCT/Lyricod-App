@@ -184,7 +184,7 @@ public sealed partial class LyricsProvider
             var entry = new AmllEntry(file, titles, artists, albums,
                 titles.Select(Whole).Where(s => s.Length > 0).ToHashSet(),
                 artists.SelectMany(ArtistNames).ToHashSet(),
-                titles.Concat(titles.SelectMany(TrackMatcher.Bracketed)).Select(TrackMatcher.Normalize).Where(s => s.Length > 0).ToHashSet(),
+                titles.Concat(titles.SelectMany(TrackMatcher.Bracketed)).Select(TrackMatcher.TitleKey).Where(s => s.Length > 0).ToHashSet(),
                 string.Concat(titles.Concat(artists).Concat(albums).Select(TrackMatcher.Normalize)),
                 albums.Select(TrackMatcher.Normalize).Where(s => s.Length > 0).ToHashSet());
             var keys = new[] { "ncmMusicId", "qqMusicId", "appleMusicId", "spotifyId", "isrc" }.SelectMany(k => Values(k).Select(v => k + ":" + v)).ToList();
@@ -212,9 +212,11 @@ public sealed partial class LyricsProvider
         return c > 0;
     }
 
-    static LyricsCandidate AmllCandidate(AmllEntry e, Track track) =>
-        new(new LyricsRef(LyricsSource.Amll, e.File), e.Titles.FirstOrDefault() ?? "", string.Join(", ", e.Artists), e.Albums.FirstOrDefault() ?? "", 0,
-            Score(e.Titles, e.Artists, 0, track, string.Join(" / ", e.Albums)), TrackMatcher.TitleMatches(e.Titles, track));
+    static LyricsCandidate AmllCandidate(AmllEntry e, Track track)
+    {
+        var (score, titleMatched) = Rate(track, e.Titles, e.Artists, 0, string.Join(" / ", e.Albums));
+        return new(new LyricsRef(LyricsSource.Amll, e.File), e.Titles.FirstOrDefault() ?? "", string.Join(", ", e.Artists), e.Albums.FirstOrDefault() ?? "", 0, score, titleMatched);
+    }
 
     /// <summary>
     /// A name for comparing whole: Simplified Chinese, lower case, letters and digits, but unlike

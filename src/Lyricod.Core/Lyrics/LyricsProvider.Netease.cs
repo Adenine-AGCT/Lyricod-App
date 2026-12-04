@@ -90,9 +90,9 @@ public sealed partial class LyricsProvider
         Track Learn(Track track)
         {
             var wanted = TrackMatcher.WantedTitles(track);
-            var learned = songs.Where(s => s.Translated.Count > 0 && s.Titles.Concat(s.Titles.SelectMany(TrackMatcher.Bracketed)).Any(t => wanted.Contains(TrackMatcher.Normalize(t)))
+            var learned = songs.Where(s => s.Translated.Count > 0 && TrackMatcher.TitleScore(s.Titles, track) == 3
                                            && TrackMatcher.ArtistMatches(s.Artists, track))
-                .SelectMany(s => s.Translated).Where(t => !wanted.Contains(TrackMatcher.Normalize(t))).Distinct().ToList();
+                .SelectMany(s => s.Translated).Where(t => !wanted.Contains(TrackMatcher.TitleKey(t))).Distinct().ToList();
             return learned.Count > 0 ? track with { TitleAliases = [.. track.TitleAliases, .. learned] } : track;
         }
         tracks = [.. tracks.Select(Learn)];

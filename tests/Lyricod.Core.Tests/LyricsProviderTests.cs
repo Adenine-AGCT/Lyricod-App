@@ -240,6 +240,16 @@ public class LyricsProviderTests
         Assert.Equal(count, requests);
     }
 
+    [Fact]
+    public async Task ASharedConcertNameDoesNotTeachAnotherSongsTranslation()
+    {
+        const string songs = """{"result":{"songs":[{"id":1,"name":"South (Summer in the City)","tns":["南方"],"ar":[{"name":"Singer"}],"dt":128000}]}}""";
+        using var fixture = new Fixture(_ => Response(songs));
+        var track = Track() with { Title = "North (Summer in the City)" };
+        var candidates = await fixture.Provider.NeteaseCandidates(track.Title, track, TestContext.Current.CancellationToken);
+        Assert.False(Assert.Single(candidates).TitleMatched);
+    }
+
     [Theory]
     [InlineData("泡沫 (G.E.M.重生版)", 2)]
     [InlineData("泡沫", 1)]

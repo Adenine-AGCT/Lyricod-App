@@ -56,7 +56,7 @@ public static partial class VideoTitle
         if (clip || !Credited(lead ?? artistList.Take(1), track) || !playing.SetEquals(offered)) return Math.Min(score, Unsure);
         // The title itself, or the name a result gives beside it in another script ("봄날 (Spring Day)"): not a
         // bracketed note ("Tour Diary (Paris)" isn't Paris, "Commentary (Lover)" isn't Lover).
-        var names = titleList.SelectMany(t => TrackMatcher.Bracketed(t).Where(b => Script(b) != Script(TrackMatcher.BareTitle(t))).Append(t))
+        var names = titleList.SelectMany(t => TrackMatcher.BracketedTitles(t).Where(b => Script(b) != Script(TrackMatcher.BareTitle(t))).Append(t))
             .Select(TrackMatcher.Normalize).ToHashSet();
         if (track.ArtistFromTitle && new[] { track.Title }.Concat(track.TitleAliases).Select(TrackMatcher.Normalize).Any(t => t.Length > 0 && names.Contains(t)))
             return 7 + (lengths ? 15 / (10 + Math.Abs(duration - track.Duration)) : 0);

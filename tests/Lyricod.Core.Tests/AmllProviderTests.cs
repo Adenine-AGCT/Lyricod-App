@@ -109,6 +109,16 @@ public class AmllProviderTests
     }
 
     [Fact]
+    public async Task AnEditionAfterAnEnDashIsFoundInTheIndex()
+    {
+        const string title = "Hello – Radio Edit";
+        using var fixture = new Fixture();
+        fixture.SaveIndex(Row(HelloFile, title, "Singer") + "\n", hoursAgo: 1);
+        var lyrics = await fixture.Provider.GetLyrics(Hello with { Title = title }, ct: TestContext.Current.CancellationToken);
+        Assert.Equal(new LyricsRef(LyricsSource.Amll, HelloFile), lyrics?.Ref);
+    }
+
+    [Fact]
     public async Task TheOtherSourcesComeFirst()
     {
         using var fixture = new Fixture(others: true);

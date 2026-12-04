@@ -29,8 +29,7 @@ public sealed partial class LyricsProvider
                 else
                 {
                     var artist = Str(Field(response, "artistName")) ?? "";
-                    double score = Score([title], [artist], Num(Field(response, "duration")) ?? 0, track, Str(Field(response, "albumName")));
-                    bool titleMatched = TrackMatcher.TitleMatches([title], track);
+                    var (score, titleMatched) = Rate(track, [title], [artist], Num(Field(response, "duration")) ?? 0, Str(Field(response, "albumName")));
                     search.Observe(score);
                     if (search.Accepts(score, titleMatched)) return exact.Matched(score, titleMatched);
                 }

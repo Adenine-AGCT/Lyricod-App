@@ -7,6 +7,40 @@ public class MatchingAndCacheTests
     static Track T(string title, string artist, double duration) => new() { TrackId = "x", Title = title, Artist = artist, Duration = duration };
 
     [Theory]
+    [InlineData("North (Live)", "South (Live)", false)]
+    [InlineData("North (Summer in the City)", "South (Summer in the City)", false)]
+    [InlineData("(Intro)", "(Intro)", true)]
+    [InlineData("North (Long Live)", "Long Live", true)]
+    [InlineData("North (Live at the Hall)", "South (Live at the Hall)", false)]
+    [InlineData("North (Singer's Version)", "South (Singer's Version)", false)]
+    [InlineData("北岸 (粤)", "南岸 (粤)", false)]
+    [InlineData("北岸 (重生版)", "南岸 (重生版)", false)]
+    [InlineData("北岸 (feat. Guest)", "南岸 (feat. Guest)", false)]
+    [InlineData("North (feat. Guest)", "South (feat. Guest)", false)]
+    [InlineData("North (From a Film)", "South (From a Film)", false)]
+    [InlineData("大海 (From Eden)", "From Eden", true)]
+    [InlineData("月 (Moon)", "달 (Moon)", true)]
+    [InlineData("長生 (Live Forever)", "Live Forever", true)]
+    public void BracketedTitlesDistinguishNamesFromRecordingLabels(string playing, string offered, bool matches)
+    {
+        var track = T(playing, "Singer", 200);
+        Assert.Equal(matches, TrackMatcher.TitleMatches([offered], track));
+    }
+
+    [Theory]
+    [InlineData("西岸 (Movie Ver.)", "Singer", 200, true)]
+    [InlineData("西岸 (Movie Ver.)", "Singer", 202, false)]
+    [InlineData("西岸 (Movie Ver.)", "Singer", 0, false)]
+    [InlineData("西岸 (Movie Ver.)", "Other", 200, false)]
+    [InlineData("West (Movie Ver.)", "Singer", 200, false)]
+    [InlineData("西岸 (Radio Ver.)", "Singer", 200, false)]
+    public void SharedEditionNeedsIndependentArtistAndLength(string offered, string artist, double duration, bool matches)
+    {
+        var track = T("Bay (Movie Version)", "Singer", 200);
+        Assert.Equal(matches, TrackMatcher.Rate([offered], [artist], duration, track, null).TitleMatched);
+    }
+
+    [Theory]
     [InlineData("Zhou Shen", "en（王翊恩）", false)]
     [InlineData("Rae", "A", false)]
     [InlineData("IU", "IU", true)]
