@@ -481,27 +481,28 @@ public class miletTests
         return CheckProviderRecording(track, new LyricsSearch(isMusicPlayer: true), want, [wrong], scenario);
     }
 
-    public static TheoryData<string, string, string, int, string, string, string> OfficialSunnyVideoCases()
+    public static TheoryData<string, string, string, int, string, string, string, bool> OfficialSunnyVideoCases()
     {
         // YouTube watch-page durations. The Bilibili official upload uses the same
         // MV duration as an assumption, not a verified measurement of that upload.
-        (string Id, string Raw, string Channel, int Seconds, string Expected)[] videos =
+        (string Id, string Raw, string Channel, int Seconds, string Expected, bool Shown)[] videos =
         [
             ("TDWk1aGTvDY", "milet「Sunny」MUSIC VIDEO (TVアニメ『ふつつかな悪女ではございますが ～雛宮蝶鼠とりかえ伝～』オープニングテーマ)",
-                OfficialChannel, 221, "Sunny"),
+                OfficialChannel, 221, "Sunny", true),
+            // The studio names the show first and never says which cut it is: nothing is shown rather than a guess.
             ("LshSTzPWdLk", "TVアニメ『ふつつかな悪女ではございますが ～雛宮蝶鼠とりかえ伝～』ノンクレジットオープニングムービー／オープニングテーマ：milet「Sunny」",
-                "TOHO animation チャンネル", 91, SunnyAnime),
-            ("sxqDXLXquWE", "Sunny", "milet - Topic", 214, "Sunny"),
+                "TOHO animation チャンネル", 91, SunnyAnime, false),
+            ("sxqDXLXquWE", "Sunny", "milet - Topic", 214, "Sunny", true),
             ("BV1zDNJ6BE7c", "milet「Sunny」官方MV (TV动画『虽然我是不完美恶女 雏宫蝶鼠替换传』OP)",
-                "milet_music", 221, "Sunny"),
+                "milet_music", 221, "Sunny", true),
         ];
-        TheoryData<string, string, string, int, string, string, string> rows = new();
-        foreach (var (id, raw, channel, seconds, expected) in videos)
+        TheoryData<string, string, string, int, string, string, string, bool> rows = new();
+        foreach (var (id, raw, channel, seconds, expected, shown) in videos)
         {
-            rows.Add(id, raw, channel, seconds, expected, "right-first", "");
-            rows.Add(id, raw, channel, seconds, expected, "wrong-first", "");
+            rows.Add(id, raw, channel, seconds, expected, "right-first", "", shown);
+            rows.Add(id, raw, channel, seconds, expected, "wrong-first", "", shown);
             foreach (var other in SunnyRecordings.Where(title => title != expected))
-                rows.Add(id, raw, channel, seconds, expected, "wrong-only", other);
+                rows.Add(id, raw, channel, seconds, expected, "wrong-only", other, shown);
         }
         return rows;
     }
@@ -509,7 +510,7 @@ public class miletTests
     [Theory]
     [MemberData(nameof(OfficialSunnyVideoCases))]
     public Task OfficialSunnyVideosSelectTheRightRecording(string id, string raw, string channel,
-        int seconds, string playing, string scenario, string distractor)
+        int seconds, string playing, string scenario, string distractor, bool shown)
     {
         // The real browser pipeline must parse the site's unedited title and channel before
         // contacting a provider; don't pass a pre-resolved song title or version as the query.
@@ -518,11 +519,11 @@ public class miletTests
             ? [Released(distractor)]
             : SunnyRecordings.Where(title => title != playing).Select(Released).ToArray();
         return CheckProviderRecording(track, new LyricsSearch(isMusicPlayer: false, isBrowser: true),
-            Released(playing), wrong, scenario);
+            Released(playing), wrong, scenario, shown);
     }
 
     static async Task CheckProviderRecording(Track track, LyricsSearch search, Recording want,
-        Recording[] wrong, string scenario)
+        Recording[] wrong, string scenario, bool shown = true)
     {
         const int rightId = 11;
         (int Id, Recording Song) correct = (rightId, want);
@@ -577,7 +578,7 @@ public class miletTests
             var provider = new LyricsProvider(dir, "test", handler);
             var ct = TestContext.Current.CancellationToken;
             var result = await provider.GetLyrics(track, search: search, ct: ct);
-            LyricsRef? expected = scenario == "wrong-only" || !want.HasVocals ? null
+            LyricsRef? expected = !shown || scenario == "wrong-only" || !want.HasVocals ? null
                 : scenario == "later-source" ? new LyricsRef(LyricsSource.Lrclib, rightId.ToString())
                 : LyricsRef.Netease(rightId);
             // Include the route so a false early stop is distinguishable from a wrong final ranking.
