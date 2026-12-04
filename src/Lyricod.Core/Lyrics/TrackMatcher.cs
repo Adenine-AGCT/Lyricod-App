@@ -144,9 +144,12 @@ public static partial class TrackMatcher
         var all = new StringBuilder();
         foreach (var title in titles)
         {
-            all.Append(Letters(title)).Append(' ');
-            var s = ScriptEdge().Replace(WordsHelper.ToSimplifiedChinese(title).ToLowerInvariant().Replace(" – ", " - ").Replace(" — ", " - "), " ");
+            var lower = SimplifiedLower(title);
+            all.Append(Alphanumeric(lower)).Append(' ');
+            var s = ScriptEdge().Replace(lower.Replace(" – ", " - ").Replace(" — ", " - "), " ");
             if (NoVocals().IsMatch(s)) kinds.Add("novocals");
+            // All remaining notes start at a bracket, a hyphen or a TV cut marker.
+            if (s.AsSpan().IndexOfAny("([（【-") < 0 && !TvSize().IsMatch(s)) continue;
             // Outside brackets: "[Live at Proctor's Theater, NY - 1993]" is one note.
             int dash = BracketedPart().Replace(s, m => new string(' ', m.Length)).IndexOf(" - ", StringComparison.Ordinal);
             var main = BareTitle(dash >= 0 ? s[..dash] : s);
@@ -198,7 +201,7 @@ public static partial class TrackMatcher
     /// <summary>What a title says it is besides the song: "lang:en" (an English version), "novocals" (an instrumental), "variant" (live, remix, cover…).</summary>
     public static HashSet<string> Versions(string title)
     {
-        var s = WordsHelper.ToSimplifiedChinese(title).ToLowerInvariant();
+        var s = SimplifiedLower(title);
         var kinds = new HashSet<string>();
         foreach (Match m in LanguageVersion().Matches(s)) kinds.Add("lang:" + LanguageOf(m.Value));
         if (NoVocals().IsMatch(s)) kinds.Add("novocals");
@@ -210,12 +213,12 @@ public static partial class TrackMatcher
 
     /// <summary>The takes a note names: "live", "remix", "slowed".</summary>
     internal static HashSet<string> Takes(string note) =>
-        [.. Variant().Matches(WordsHelper.ToSimplifiedChinese(note).ToLowerInvariant()).Select(m => Regex.Replace(m.Value, @"\s+", ""))];
+        [.. Variant().Matches(SimplifiedLower(note)).Select(m => Regex.Replace(m.Value, @"\s+", ""))];
 
     /// <summary>Whether a text names only a version ("Live", "伴奏", "English Ver."), not a song.</summary>
     internal static bool OnlyVersion(string s)
     {
-        var t = WordsHelper.ToSimplifiedChinese(s).ToLowerInvariant();
+        var t = SimplifiedLower(s);
         // What a bracket held: "粤" from "【粤】". English names stay titles: there are songs called "German".
         if (LanguageWord().IsMatch(t.Trim())) return true;
         t = Variant().Replace(NoVocals().Replace(LanguageVersion().Replace(t, ""), ""), "");
