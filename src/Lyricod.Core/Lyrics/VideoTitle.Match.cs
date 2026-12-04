@@ -75,6 +75,9 @@ public static partial class VideoTitle
 
     static IEnumerable<string> Bracketed(string title) => TrackMatcher.Bracketed(WordsHelper.ToSimplifiedChinese(title).ToLowerInvariant());
 
+    /// <summary>The recording explicitly named in a catalogue title, including its dash suffix.</summary>
+    internal static HashSet<string> RecordingNotes(string title) => Notes([title], null, afterDash: true);
+
     /// <summary>
     /// The recording some titles name besides the song: another language, no vocals, a take ("live", "remix"), or
     /// any other kind of version by its whole note ("(Remake Ver.)", "(网友改编)"). A video's other brackets are

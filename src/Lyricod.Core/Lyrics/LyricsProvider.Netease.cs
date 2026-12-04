@@ -36,8 +36,12 @@ public sealed partial class LyricsProvider
         if (best is not { } b || b.Score < minScore || !search.Accepts(b.Score, b.TitleMatched)) return null;
         if (await Fetch(b.Id, ct) is { } raw && raw.Parse() != null) return raw.Matched(b.Score, b.TitleMatched);
         var others = (await NeteaseSearch(queries[0], track, requireTitle, ct, search))
-            .Where(c => c.Id != b.Id && c.Score >= Math.Max(b.Score - 1.5, minScore) && search.Accepts(c.Score, c.TitleMatched)).Take(3);
-        foreach (var c in others)
+            .Where(c => c.Id != b.Id && c.Score >= Math.Max(b.Score - 1.5, minScore) && search.Accepts(c.Score, c.TitleMatched));
+        // When the best entry names the requested recording, a retry must keep that edition too.
+        var notes = VideoTitle.RecordingNotes(track.Title);
+        if (notes.Count > 0 && notes.SetEquals(VideoTitle.RecordingNotes(b.Title)))
+            others = others.Where(c => notes.SetEquals(VideoTitle.RecordingNotes(c.Title)));
+        foreach (var c in others.Take(3))
             if (await Fetch(c.Id, ct) is { } r && r.Parse() != null) return r.Matched(c.Score, c.TitleMatched);
         return null;
     }

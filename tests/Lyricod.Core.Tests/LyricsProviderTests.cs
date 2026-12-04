@@ -284,6 +284,29 @@ public class LyricsProviderTests
     }
 
     [Theory]
+    [InlineData("Echo (New Recording Version)", "Echo", false)]
+    [InlineData("Echo (New Recording Version)", "Echo (Anniversary Version)", false)]
+    [InlineData("Echo (New Recording Version)", "Echo (New Recording Version)", true)]
+    [InlineData("Echo (粤)", "Echo (Cantonese Version)", true)]
+    [InlineData("Summer (夏)", "Summer", true)]
+    public async Task NeteaseFallbackKeepsTheRequestedRecording(string title, string alternative, bool accepted)
+    {
+        static object Song(int id, string name) => new { id, name, ar = new[] { new { name = "Singer" } }, dt = 220000 };
+        var songs = JsonSerializer.Serialize(new { result = new { songs = new[] { Song(7, title), Song(8, alternative) } } });
+        using var fixture = new Fixture(request =>
+        {
+            var uri = request.RequestUri!;
+            if (uri.AbsolutePath.Contains("cloudsearch")) return Response(songs);
+            if (uri.AbsolutePath.Contains("lyric/v1") && uri.Query.Contains("id=7&"))
+                return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+            return Response(uri.AbsolutePath.Contains("lyric/v1") ? NeteaseLyrics : "{}");
+        });
+        var track = new Track { Title = title, Artist = "Singer", Duration = 220 };
+        var found = await fixture.Provider.GetLyrics(track, ct: TestContext.Current.CancellationToken);
+        Assert.Equal(accepted ? "8" : null, found?.Ref?.Id);
+    }
+
+    [Theory]
     [InlineData(true, true)]
     [InlineData(false, false)]
     public async Task NeteaseFallbackCannotDropBelowTheBrowserBar(bool musicPlayer, bool accepted)
